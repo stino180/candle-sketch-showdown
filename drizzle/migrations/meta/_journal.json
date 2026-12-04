@@ -36,6 +36,13 @@
       "when": 1796403261431,
       "tag": "0004_round_volatility_and_sampling",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796416851456,
+      "tag": "0005_players_and_leaderboard",
+      "breakpoints": true
     }
   ]
 }

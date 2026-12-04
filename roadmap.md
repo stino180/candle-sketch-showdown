@@ -9,4 +9,5 @@
 - [x] Round mechanics: 60-second lock window, shared p0 baseline, sigma5 and calm gate, void rule (unwatched rounds stay void, confirmed).
 - [x] Every-minute sampling job created; checked by running it by hand. It only runs on its own once the app is published.
 - [x] Scoring: pure rules with tests, saved when a round ends, result panel on the play page.
-- [ ] Confirm the skill formula for calm rounds with the user (built as improvement over a flat line).
+- [x] Skill formula confirmed (improvement over a flat line).
+- [x] Real leaderboard: guest names with one rename, Today and All time ranking, own row and rank (own rank below the top 50 not seen live yet: fewer than 50 players).

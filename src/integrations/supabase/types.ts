@@ -127,6 +127,28 @@ export type Database = {
           },
         ]
       }
+      players: {
+        Row: {
+          created_at: string
+          display_name: string
+          id: string
+          name_changed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name: string
+          id: string
+          name_changed_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          id?: string
+          name_changed_at?: string | null
+        }
+        Relationships: []
+      }
       round_prices: {
         Row: {
           id: string
@@ -226,7 +248,33 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      ensure_player: {
+        Args: { _id: string }
+        Returns: {
+          created_at: string
+          display_name: string
+          id: string
+          name_changed_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "players"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      leaderboard: {
+        Args: { _player: string; _since: string }
+        Returns: {
+          average: number
+          best: number
+          display_name: string
+          is_me: boolean
+          rank: number
+          rounds: number
+          total: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
