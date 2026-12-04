@@ -67,12 +67,15 @@ describe("scoreEntry", () => {
   });
 
   it("gives the end bonus only for the right direction and a real move", () => {
-    const end = (d30: number) => [...flatLine.slice(0, 29), d30];
+    // A real prediction (the true line) with only its end point changed.
+    const end = (d30: number) => [...perfect(ramp).slice(0, 29), d30];
     // Reality ends at +1.5% with sigma5 = 1: 0.5 away keeps half the bonus.
     expect(scoreEntry(input(ramp, end(1)))?.bonus).toBeCloseTo(12.5, 6);
     expect(scoreEntry(input(ramp, end(-1)))?.bonus).toBe(0);
     // An end move under a quarter of sigma5 earns nothing.
     expect(scoreEntry(input(ramp.map((v) => v / 10), end(0.15)))?.bonus).toBe(0);
+    // A flat line with only a guessed end point earns (almost) no bonus.
+    expect(scoreEntry(input(ramp, [...flatLine.slice(0, 29), 1]))!.bonus).toBeLessThan(2); // was 12.5 before the gate
   });
 
   it("produces no score for a void round", () => {

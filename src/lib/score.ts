@@ -77,7 +77,9 @@ export function scoreEntry(input: ScoreInput): ScoreBreakdown | null {
   const skill = Math.min(1, Math.max(0, (flatError - playerError) / reference));
   const accuracy = 100 * skill;
   const calledEnd = Math.sign(dEnd) === Math.sign(uEnd) && Math.abs(uEnd) >= 0.25 * sigma;
-  const bonus = calledEnd ? MAX_BONUS * Math.max(0, 1 - Math.abs(dEnd - uEnd) / sigma) : 0;
+  // The bonus scales with accuracy up to 50%, so guessing a direction with an otherwise flat line earns nothing.
+  const bonusGate = Math.min(1, accuracy / 50);
+  const bonus = calledEnd ? MAX_BONUS * Math.max(0, 1 - Math.abs(dEnd - uEnd) / sigma) * bonusGate : 0;
   const multiplier = difficulty(sigma, input.solSigma5, input.isSol);
   return { score: Math.round((accuracy + bonus) * multiplier), accuracy, bonus, multiplier, playerError, flatError };
 }
