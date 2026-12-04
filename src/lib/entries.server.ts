@@ -1,7 +1,9 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { findPool, findToken, loadPrice } from "./cg.server";
 import { currentVolatility } from "./round-engine.server";
-import { ROUND_MS, canLockIn, isTooCalm, lockTime } from "./rounds";
+import { ROUND_MS, SAMPLE_COUNT, canLockIn, isTooCalm, isRoundStart, lockTime } from "./rounds";
+import { scoreEntry, type ScoreBreakdown } from "./score";
+import { SOL_MINT } from "./tokens";
 import { STROKE_POINTS } from "./stroke";
 
 export type ActiveEntry = { roundStart: number; points: number[]; basePrice: number | null; anchorAt: number };
@@ -91,4 +93,39 @@ export async function findActiveEntry(slug: string, playerId: string): Promise<A
     if (points && entry) return { roundStart: Date.parse(round.starts_at), points, basePrice: entry.base_price === null ? null : Number(entry.base_price), anchorAt: Date.parse(entry.anchor_at ?? entry.created_at) };
   }
   return null;
+}
+
+export type EntryResult = { status: string | null; result: ScoreBreakdown | null };
+
+/** The player's saved score for a finished round, with the breakdown behind it. */
+export async function findEntryResult(slug: string, playerId: string, roundStart: number): Promise<EntryResult> {
+  const none: EntryResult = { status: null, result: null };
+  if (!isRoundStart(roundStart)) return none;
+  const token = await findToken(slug);
+  if (!token) return none;
+  const { data: round } = await supabaseAdmin
+    .from("rounds")
+    .select("id, status, sigma5, sol_sigma5")
+    .eq("token_address", token.address)
+    .eq("starts_at", new Date(roundStart).toISOString())
+    .maybeSingle();
+  if (!round) return none;
+  if (round.status !== "done") return { status: round.status, result: null };
+  const [{ data: entry }, { data: rows }] = await Promise.all([
+    supabaseAdmin.from("entries").select("points, score").eq("round_id", round.id).eq("player_id", playerId).maybeSingle(),
+    supabaseAdmin.from("round_prices").select("t_index, price").eq("round_id", round.id).order("t_index"),
+  ]);
+  const points = entry ? readPoints(entry.points) : null;
+  if (!entry || entry.score === null || !points) return { status: round.status, result: null };
+  const prices = (rows ?? []).filter((r) => r.t_index >= 0 && r.t_index <= SAMPLE_COUNT).map((r) => Number(r.price));
+  const breakdown = scoreEntry({
+    status: round.status,
+    prices,
+    points,
+    sigma5: round.sigma5 === null ? null : Number(round.sigma5),
+    solSigma5: round.sol_sigma5 === null ? null : Number(round.sol_sigma5),
+    isSol: token.address === SOL_MINT,
+  });
+  // The saved score is the one that counts; the breakdown explains it.
+  return { status: round.status, result: breakdown ? { ...breakdown, score: Number(entry.score) } : null };
 }

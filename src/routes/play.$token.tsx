@@ -17,9 +17,10 @@ import { TokenLogo } from "@/components/token-logo";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
 import { getRoundState } from "@/lib/round-state.functions";
-import { getActiveEntry, lockIn } from "@/lib/entries.functions";
+import { getActiveEntry, getEntryResult, lockIn } from "@/lib/entries.functions";
 import { boardQuery, chartQuery, priceQuery } from "@/lib/queries";
 import { HISTORY_MS, ROUND_MS, formatCountdown, lockTime, openRoundStart, roundPhase } from "@/lib/rounds";
+import type { ScoreBreakdown } from "@/lib/score";
 import { emptyStroke, hasInk, snapStroke, type Stroke } from "@/lib/stroke";
 import { formatPct, formatPrice } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
@@ -98,6 +99,44 @@ const LOCK_ERRORS = {
   failed: "That didn't save. Try again.",
 } as const;
 
+const off = (value: number) => `${value.toFixed(2)}%`;
+
+/** How the call did against drawing nothing at all, in plain words. */
+function vsFlat(result: ScoreBreakdown): string {
+  const gap = `On average your line was ${off(result.playerError)} away from the real price; a flat line would have been ${off(result.flatError)} away.`;
+  if (result.playerError < result.flatError) return `You beat a flat line. ${gap}`;
+  return `A flat line would have done at least as well, so this call scores 0. ${gap}`;
+}
+
+function ScoreCard({ result }: { result: ScoreBreakdown }) {
+  const parts = [
+    { label: "Accuracy", value: `${Math.round(result.accuracy)}%` },
+    { label: "Endpoint bonus", value: `+${Math.round(result.bonus)}` },
+    { label: "Difficulty", value: `×${result.multiplier.toFixed(2)}` },
+  ];
+  return (
+    <div className="grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-6">
+      <p>
+        <span className="block text-xs font-bold uppercase tracking-wide text-muted-foreground">Your score</span>
+        <span className="font-display text-5xl font-extrabold leading-none text-primary tabular">{result.score}</span>
+        <span className="ml-1 text-sm font-bold text-muted-foreground">/ 375</span>
+      </p>
+      <div className="min-w-0">
+        <dl className="grid grid-cols-3 gap-2">
+          {parts.map((part) => (
+            <div key={part.label} className="rounded-xl border-2 border-border bg-card px-3 py-2">
+              <dt className="text-xs text-muted-foreground">{part.label}</dt>
+              <dd className="font-display text-xl font-extrabold tabular">{part.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-2 text-sm text-muted-foreground">
+          <span className="font-bold text-foreground">vs flat line:</span> {vsFlat(result)}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function Play() {
   const { token: slug } = Route.useParams();
@@ -143,6 +182,14 @@ function Play() {
     queryFn: () => roundStart === null ? Promise.resolve({ p0: null, status: null, prices: [] }) : observe({ data: { slug, roundStart } }),
     enabled: roundStart !== null,
     refetchInterval: 10_000,
+  });
+  const roundStatus = roundState?.status ?? null;
+  const fetchResult = useServerFn(getEntryResult);
+  const { data: outcome } = useQuery({
+    queryKey: ["entry-result", slug, roundStart, roundStatus],
+    queryFn: () => roundStart === null ? Promise.resolve({ status: null, result: null }) : fetchResult({ data: { slug, roundStart } }),
+    enabled: roundStart !== null && roundStatus === "done",
+    staleTime: Infinity,
   });
   const livePrice = price.price;
   const liveAt = price.fetchedAt;
@@ -316,6 +363,16 @@ function Play() {
           </>
         )}
       </section>
+
+      {phase === "done" && !isVoid && (
+        <section aria-live="polite" aria-label="Your score" className="mt-3 rounded-2xl border-2 border-primary bg-surface px-4 py-4">
+          {outcome?.result ? (
+            <ScoreCard result={outcome.result} />
+          ) : (
+            <p className="font-bold text-muted-foreground">Scoring your call…</p>
+          )}
+        </section>
+      )}
 
       <section className="mt-3 rounded-3xl border-2 border-border bg-card p-2 shadow-pop sm:p-4">
         <DrawChart

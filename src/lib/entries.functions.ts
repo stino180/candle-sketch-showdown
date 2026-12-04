@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { guestId } from "./guest.server";
-import { findActiveEntry, saveEntry } from "./entries.server";
+import { findActiveEntry, findEntryResult, saveEntry } from "./entries.server";
 
 const slug = z.string().regex(/^[a-z0-9]{1,24}$/);
 
@@ -20,3 +20,7 @@ export const lockIn = createServerFn({ method: "POST" })
 export const getActiveEntry = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ slug }).parse(d))
   .handler(async ({ data }) => findActiveEntry(data.slug, guestId()));
+
+export const getEntryResult = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ slug, roundStart: z.number().int() }).parse(d))
+  .handler(async ({ data }) => findEntryResult(data.slug, guestId(), data.roundStart));

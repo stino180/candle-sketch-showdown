@@ -8,3 +8,5 @@
 - [x] Switch game writes to the supplied field names and verify guest lock-in and reload; 13 tests pass.
 - [x] Round mechanics: 60-second lock window, shared p0 baseline, sigma5 and calm gate, void rule (unwatched rounds stay void, confirmed).
 - [x] Every-minute sampling job created; checked by running it by hand. It only runs on its own once the app is published.
+- [x] Scoring: pure rules with tests, saved when a round ends, result panel on the play page.
+- [ ] Confirm the skill formula for calm rounds with the user (built as improvement over a flat line).

@@ -14,7 +14,8 @@ import {
   sampleIndex,
   sigma5,
 } from "./rounds";
-import type { BoardResult } from "./tokens";
+import { scoreEntry } from "./score";
+import { SOL_MINT, type BoardResult } from "./tokens";
 
 const OPEN_STATUSES = ["upcoming", "live"];
 
@@ -132,6 +133,36 @@ export async function sampleRound(round: OpenRound, slug: string, roundStart: nu
   return true;
 }
 
+/** Saves a score on every entry of a round that closed as done. Void rounds never get here. */
+async function scoreRound(roundId: string, slug: string, roundStart: number, prices: number[]): Promise<void> {
+  const [{ data: row }, { data: entries }] = await Promise.all([
+    supabaseAdmin.from("rounds").select("token_address, sigma5, sol_sigma5").eq("id", roundId).maybeSingle(),
+    supabaseAdmin.from("entries").select("id, points").eq("round_id", roundId),
+  ]);
+  if (!row || !entries || entries.length === 0) return;
+  let sigma = row.sigma5 === null ? null : Number(row.sigma5);
+  if (sigma === null) {
+    // The round was created without its volatility: the hour before it is still on the chart.
+    sigma = await volatilityAt(slug, roundStart);
+    if (sigma !== null) await supabaseAdmin.from("rounds").update({ sigma5: sigma }).eq("id", roundId).is("sigma5", null);
+  }
+  await Promise.all(
+    entries.map(async (entry) => {
+      const points = entry.points;
+      if (!Array.isArray(points) || !points.every((v): v is number => typeof v === "number")) return;
+      const result = scoreEntry({
+        status: "done",
+        prices,
+        points,
+        sigma5: sigma,
+        solSigma5: row.sol_sigma5 === null ? null : Number(row.sol_sigma5),
+        isSol: row.token_address === SOL_MINT,
+      });
+      if (result) await supabaseAdmin.from("entries").update({ score: result.score }).eq("id", entry.id);
+    }),
+  );
+}
+
 /** After the end: fill the gaps, count the real samples, and close the round as done or void. */
 export async function finalizeRound(round: OpenRound, slug: string, roundStart: number): Promise<"done" | "void"> {
   const { data: rows } = await supabaseAdmin
@@ -153,6 +184,12 @@ export async function finalizeRound(round: OpenRound, slug: string, roundStart: 
   }
   const realPoints = countRealPoints(real.map((r) => r.index));
   const status = roundOutcome(realPoints);
+  // Scores are saved before the round closes, so a failure here is retried by the next caller.
+  if (status === "done" && filled) {
+    const priceAt = new Map(filled.map((p) => [p.index, p.price]));
+    for (const r of rows ?? []) priceAt.set(r.t_index, Number(r.price));
+    await scoreRound(round.id, slug, roundStart, [...priceAt.entries()].sort((a, b) => a[0] - b[0]).map(([, price]) => price));
+  }
   const end = filled?.[SAMPLE_COUNT]?.price;
   await supabaseAdmin
     .from("rounds")

@@ -6,13 +6,16 @@ export type TokenDef = {
   longTail: boolean;
 };
 
+/** SOL: the yardstick for every other token's difficulty. */
+export const SOL_MINT = "So11111111111111111111111111111111111111112";
+
 // The five tokens that are on the board every day (Solana mint addresses).
 export const FIXED_TOKENS: TokenDef[] = [
   {
     slug: "sol",
     symbol: "SOL",
     name: "Solana",
-    address: "So11111111111111111111111111111111111111112",
+    address: SOL_MINT,
     longTail: false,
   },
   {
