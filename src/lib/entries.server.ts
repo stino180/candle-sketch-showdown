@@ -1,9 +1,9 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { findToken } from "./cg.server";
+import { findToken, loadPrice } from "./cg.server";
 import { ROUND_MS, isRoundStart } from "./rounds";
 import { STROKE_POINTS } from "./stroke";
 
-export type ActiveEntry = { roundStart: number; points: number[] };
+export type ActiveEntry = { roundStart: number; points: number[]; basePrice: number | null; anchorAt: number };
 export type LockInResult =
   | { ok: true; entry: ActiveEntry }
   | { ok: false; error: "round_started" | "already_entered" | "unknown_token" | "failed" };
@@ -46,15 +46,18 @@ export async function saveEntry(input: {
     return { ok: false, error: "failed" };
   }
 
+  const price = await loadPrice(input.slug);
+  const anchorAt = Date.now();
+  if (anchorAt >= input.roundStart) return { ok: false, error: "round_started" };
   const { error } = await supabaseAdmin
     .from("entries")
-    .insert({ round_id: round.id, player_id: input.playerId, points: input.points });
+    .insert({ round_id: round.id, player_id: input.playerId, points: input.points, base_price: price.price, anchor_at: new Date(anchorAt).toISOString() });
   if (error) {
     if (error.code === "23505") return { ok: false, error: "already_entered" };
     console.error(error);
     return { ok: false, error: "failed" };
   }
-  return { ok: true, entry: { roundStart: input.roundStart, points: input.points } };
+  return { ok: true, entry: { roundStart: input.roundStart, points: input.points, basePrice: price.price, anchorAt } };
 }
 
 /** The player's entry for a round of this token that has not finished yet, if any. */
@@ -70,7 +73,7 @@ export async function findActiveEntry(slug: string, playerId: string): Promise<A
   if (!rounds || rounds.length === 0) return null;
   const { data: entries } = await supabaseAdmin
     .from("entries")
-    .select("round_id, points")
+    .select("round_id, points, base_price, anchor_at, created_at")
     .eq("player_id", playerId)
     .in(
       "round_id",
@@ -79,7 +82,7 @@ export async function findActiveEntry(slug: string, playerId: string): Promise<A
   for (const round of rounds) {
     const entry = entries?.find((e) => e.round_id === round.id);
     const points = entry ? readPoints(entry.points) : null;
-    if (points) return { roundStart: Date.parse(round.starts_at), points };
+    if (points && entry) return { roundStart: Date.parse(round.starts_at), points, basePrice: entry.base_price === null ? null : Number(entry.base_price), anchorAt: Date.parse(entry.anchor_at ?? entry.created_at) };
   }
   return null;
 }

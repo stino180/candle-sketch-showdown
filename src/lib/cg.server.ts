@@ -118,7 +118,7 @@ type TokenInfo = { logo: string | null; price: number | null; change1h: number |
 
 async function tokenInfo(tokens: TokenDef[]): Promise<Cached<Record<string, TokenInfo>>> {
   const addresses = tokens.map((t) => t.address).join(",");
-  return cached(`tokens:${addresses}`, async () => {
+  return cached(`tokens-v2:${addresses}`, async () => {
     const json = asRecord(
       await cgFetch(`/onchain/networks/${NETWORK}/tokens/multi/${addresses}?include=top_pools`),
     );
@@ -143,6 +143,15 @@ async function tokenInfo(tokens: TokenDef[]): Promise<Cached<Record<string, Toke
         change1h: asNumber(asRecord(pool?.["price_change_percentage"])["h1"]),
         pool: typeof pool?.["address"] === "string" ? pool["address"] : null,
       };
+    }
+    // SOL is a quote token in many unrelated meme pools. Use a deep SOL/USDC pool instead.
+    const sol = out[FIXED_TOKENS[0]?.address ?? ""];
+    if (sol) {
+      const json = asRecord(await cgFetch(`/onchain/networks/solana/pools/Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE`));
+      const attrs = asRecord(asRecord(json["data"])["attributes"]);
+      sol.pool = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
+      sol.change1h = asNumber(asRecord(attrs["price_change_percentage"])["h1"]);
+      sol.price = asNumber(attrs["base_token_price_usd"]) ?? sol.price;
     }
     return out;
   });
@@ -172,7 +181,7 @@ export async function loadChart(slug: string): Promise<ChartResult> {
     if (!token) return { candles: [], error: "unavailable" };
     const pool = (await tokenInfo(tokens)).value[token.address]?.pool;
     if (!pool) return { candles: [], error: "unavailable" };
-    const { value } = await cached(`ohlcv:${token.address}`, async () => {
+    const { value } = await cached(`ohlcv-v2:${token.address}`, async () => {
       const json = asRecord(
         await cgFetch(
           `/onchain/networks/${NETWORK}/pools/${pool}/ohlcv/minute?aggregate=1&limit=70&currency=usd&token=${token.address}`,

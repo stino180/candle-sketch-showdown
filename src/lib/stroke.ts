@@ -62,7 +62,7 @@ export function snapStroke(stroke: Stroke): number[] | null {
       continue;
     }
     while ((anchors[a + 1]?.index ?? Infinity) <= i) a++;
-    const left = anchors[a]!;
+    const left = anchors[a] ?? { index: -1, value: 0 };
     const right = anchors[a + 1] ?? left;
     const span = right.index - left.index;
     const ratio = span === 0 ? 0 : (i - left.index) / span;

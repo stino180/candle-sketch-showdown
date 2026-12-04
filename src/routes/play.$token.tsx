@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, Eraser, Lock } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { CgAttribution } from "@/components/cg-attribution";
 import { DrawChart, type HistoryPoint, type RealPoint } from "@/components/draw-chart";
@@ -16,7 +16,7 @@ import { DataNotice } from "@/components/site-header";
 import { TokenLogo } from "@/components/token-logo";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
-import { usePlayerId } from "@/hooks/use-player-id";
+import { getRoundState } from "@/lib/round-state.functions";
 import { getActiveEntry, lockIn } from "@/lib/entries.functions";
 import { boardQuery, chartQuery, priceQuery } from "@/lib/queries";
 import { HISTORY_MS, ROUND_MS, formatCountdown, nextRoundStart, roundPhase } from "@/lib/rounds";
@@ -97,7 +97,6 @@ const LOCK_ERRORS = {
   failed: "That didn't save. Try again.",
 } as const;
 
-type Tick = { t: number; price: number };
 
 function Play() {
   const { token: slug } = Route.useParams();
@@ -107,26 +106,24 @@ function Play() {
   const token = board.tokens.find((t) => t.slug === slug);
 
   const now = useNow();
-  const playerId = usePlayerId();
   const queryClient = useQueryClient();
   const fetchEntry = useServerFn(getActiveEntry);
   const saveEntry = useServerFn(lockIn);
 
   const [stroke, setStroke] = useState<Stroke>(emptyStroke);
   const [lockError, setLockError] = useState<string | null>(null);
-  const [ticks, setTicks] = useState<Tick[]>([]);
+  const observe = useServerFn(getRoundState);
 
-  const entryKey = ["entry", slug, playerId];
+  const entryKey = ["entry", slug];
   const { data: entry = null } = useQuery({
     queryKey: entryKey,
-    queryFn: () => fetchEntry({ data: { slug, playerId: playerId! } }),
-    enabled: playerId !== null,
+    queryFn: () => fetchEntry({ data: { slug } }),
     staleTime: Infinity,
   });
 
   const lock = useMutation({
     mutationFn: (input: { roundStart: number; points: number[] }) =>
-      saveEntry({ data: { slug, playerId: playerId!, ...input } }),
+      saveEntry({ data: { slug, ...input } }),
     onSuccess: (result) => {
       if (result.ok) {
         queryClient.setQueryData(entryKey, result.entry);
@@ -139,18 +136,15 @@ function Play() {
     onError: () => setLockError(LOCK_ERRORS.failed),
   });
 
-  // Collect each new live price that lands inside the player's round.
   const roundStart = entry?.roundStart ?? null;
-  useEffect(() => setTicks([]), [roundStart]);
+  const { data: roundState } = useQuery({
+    queryKey: ["round-state", slug, roundStart],
+    queryFn: () => roundStart === null ? Promise.resolve({ prices: [] }) : observe({ data: { slug, roundStart } }),
+    enabled: roundStart !== null,
+    refetchInterval: 10_000,
+  });
   const livePrice = price.price;
   const liveAt = price.fetchedAt;
-  useEffect(() => {
-    if (roundStart === null || livePrice === null || liveAt === null) return;
-    if (liveAt < roundStart || liveAt > roundStart + ROUND_MS) return;
-    setTicks((prev) =>
-      prev.some((p) => p.t === liveAt) ? prev : [...prev, { t: liveAt, price: livePrice }],
-    );
-  }, [roundStart, livePrice, liveAt]);
 
   if (!token) return <PlayNotFound />;
 
@@ -163,15 +157,8 @@ function Play() {
 
   // Before the round the chart is measured from the latest price; once it starts, from the
   // price at the start of the round, so the player's line and the real line share a zero.
-  const anchor = started ? entry.roundStart : clock;
-  let base = latestPrice;
-  if (started) {
-    base =
-      candles.find((c) => c.t === entry.roundStart)?.open ??
-      ticks[0]?.price ??
-      candles.filter((c) => c.t < entry.roundStart).at(-1)?.close ??
-      latestPrice;
-  }
+  const anchor = entry?.anchorAt ?? clock;
+  const base = entry?.basePrice ?? latestPrice;
   const pct = (value: number) => (base ? (value / base - 1) * 100 : 0);
 
   const history: HistoryPoint[] = [];
@@ -190,7 +177,7 @@ function Play() {
           real.push({ ms: t - entry.roundStart, pct: pct(c.close) });
         }
       }
-      for (const tick of ticks) real.push({ ms: tick.t - entry.roundStart, pct: pct(tick.price) });
+      for (const point of roundState?.prices ?? []) real.push({ ms: point.ms, pct: pct(point.price) });
       real.sort((a, b) => a.ms - b.ms);
     }
   }
@@ -201,7 +188,7 @@ function Play() {
     0.5,
     peak(history.map((p) => p.pct)) * 1.25,
     peak(real.map((p) => p.pct)) * 1.2,
-    peak(drawn),
+    entry ? peak(drawn) : 0,
   );
 
   const target = entry?.roundStart ?? (now === null ? null : nextRoundStart(now));
@@ -347,7 +334,7 @@ function Play() {
           <Button
             size="lg"
             className="h-14 rounded-full text-lg font-extrabold shadow-pop"
-            disabled={!snapped || !playerId || now === null || lock.isPending}
+            disabled={!snapped || !latestPrice || now === null || lock.isPending}
             onClick={() => {
               if (!snapped) return;
               lock.mutate({ roundStart: nextRoundStart(Date.now()), points: snapped });
@@ -360,12 +347,6 @@ function Play() {
       {lockError && !entry && (
         <p role="alert" className="mt-3 text-sm font-semibold text-destructive">
           {lockError}
-        </p>
-      )}
-      {!entry && (
-        <p className="mt-3 text-sm text-muted-foreground">
-          Drag across the green area right of the “now” line. Your line snaps to 30 points, one
-          every 10 seconds.
         </p>
       )}
     </main>

@@ -32,7 +32,8 @@ describe("drawn stroke", () => {
   it("starts from 0% at the now line and holds the last drawn value to the end", () => {
     const stroke = emptyStroke();
     stroke[9] = 2;
-    const snapped = snapStroke(stroke)!;
+    const snapped = snapStroke(stroke);
+    if (!snapped) throw new Error("Expected a snapped stroke");
     expect(snapped[4]).toBeCloseTo(1);
     expect(snapped[9]).toBe(2);
     expect(snapped[29]).toBe(2);

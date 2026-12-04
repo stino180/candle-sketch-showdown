@@ -34,6 +34,7 @@ use the editor.
 - CoinGecko is reached only through the `cg-proxy` server functions (`src/lib/cg-proxy.functions.ts`, helpers in `src/lib/cg.server.ts`), which read `COINGECKO_API_KEY` on the server. Why: the key must never reach browser code; this stack does not use Supabase Edge Functions.
 - CoinGecko answers are cached in the `cg_cache` table for 30 seconds, never in server memory. Why: server instances keep no state between requests.
 - `cg-proxy` only serves tokens on the board (`FIXED_TOKENS` plus the latest `daily_token` row). Why: an open proxy would let anyone spend the key.
-- `entries` and `rounds` are written only by server functions in `src/lib/entries.server.ts` with the admin client; the browser has no write access. Why: there is no sign-in yet, so every write is validated on the server.
+- Game writes use server functions with validated inputs and server-issued HttpOnly guest capabilities; no browser-supplied player IDs or prices. Why: guests can play without wallets while predictions remain private and price observations trusted.
+- Round prices are sampled by active viewers every 10 seconds using the 30-second CoinGecko cache; no background scheduler. Why: no scoring is implemented and idle rounds should incur no polling cost.
 - Pure game rules live in `src/lib/stroke.ts` and `src/lib/rounds.ts` with tests in `src/test/stroke.test.ts`. Why: drawing snap and round timing must stay testable without a browser.
 - Charts are hand-drawn SVG in `src/components/draw-chart.tsx`; times render only after mount (`useNow`). Why: the drawing area needs pointer input and server and browser clocks differ.

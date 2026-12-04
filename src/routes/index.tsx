@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { ArrowRight, Timer } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { CgAttribution } from "@/components/cg-attribution";
 import { DataNotice } from "@/components/site-header";
 import { TokenLogo } from "@/components/token-logo";
@@ -42,7 +43,7 @@ function BoardError({ reset }: ErrorComponentProps) {
   return (
     <div className="mx-auto max-w-md px-4 py-16 text-center">
       <h1 className="text-2xl font-extrabold">The board didn't load</h1>
-      <button
+      <Button
         className="mt-4 rounded-full bg-primary px-5 py-2 font-bold text-primary-foreground"
         onClick={() => {
           router.invalidate();
@@ -50,7 +51,7 @@ function BoardError({ reset }: ErrorComponentProps) {
         }}
       >
         Try again
-      </button>
+      </Button>
     </div>
   );
 }
@@ -122,8 +123,8 @@ function TokenCard({ token, countdown }: { token: BoardToken; countdown: string 
       </div>
 
       <div>
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="truncate font-display text-3xl font-extrabold tabular">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+          <p className="font-display text-3xl font-extrabold tabular">
             {formatPrice(token.price)}
           </p>
           <p

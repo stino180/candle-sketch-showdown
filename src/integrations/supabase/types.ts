@@ -60,6 +60,8 @@ export type Database = {
       }
       entries: {
         Row: {
+          anchor_at: string | null
+          base_price: number | null
           created_at: string
           id: string
           player_id: string
@@ -68,6 +70,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          anchor_at?: string | null
+          base_price?: number | null
           created_at?: string
           id?: string
           player_id: string
@@ -75,6 +79,8 @@ export type Database = {
           round_id: string
         }
         Update: {
+          anchor_at?: string | null
+          base_price?: number | null
           created_at?: string
           id?: string
           player_id?: string

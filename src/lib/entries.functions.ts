@@ -1,13 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { guestId } from "./guest.server";
 import { findActiveEntry, saveEntry } from "./entries.server";
 
 const slug = z.string().regex(/^[a-z0-9]{1,24}$/);
 
 const lockInInput = z.object({
   slug,
-  playerId: z.string().uuid(),
   roundStart: z.number().int(),
   // 30 points, each a % change from the price at the "now" line.
   points: z.array(z.number().finite().gte(-100).lte(1000)).length(30),
@@ -15,8 +15,8 @@ const lockInInput = z.object({
 
 export const lockIn = createServerFn({ method: "POST" })
   .inputValidator((d) => lockInInput.parse(d))
-  .handler(async ({ data }) => saveEntry(data));
+  .handler(async ({ data }) => saveEntry({ ...data, playerId: guestId() }));
 
-export const getActiveEntry = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ slug, playerId: z.string().uuid() }).parse(d))
-  .handler(async ({ data }) => findActiveEntry(data.slug, data.playerId));
+export const getActiveEntry = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ slug }).parse(d))
+  .handler(async ({ data }) => findActiveEntry(data.slug, guestId()));

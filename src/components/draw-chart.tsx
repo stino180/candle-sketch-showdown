@@ -142,7 +142,8 @@ export function DrawChart({
       : "";
 
   const pointFromEvent = (event: ReactPointerEvent<SVGRectElement>): StrokePoint => {
-    const svg = event.currentTarget.ownerSVGElement!.getBoundingClientRect();
+    const svg = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
+    if (!svg) return { index: 0, value: 0 };
     const px = event.clientX - svg.left;
     const py = Math.min(PAD.top + plotH, Math.max(PAD.top, event.clientY - svg.top));
     return {

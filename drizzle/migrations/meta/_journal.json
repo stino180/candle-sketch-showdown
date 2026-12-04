@@ -8,6 +8,13 @@
       "when": 1796330884062,
       "tag": "0000_create_call_it_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796367439509,
+      "tag": "0001_freeze_entry_price",
+      "breakpoints": true
     }
   ]
 }
