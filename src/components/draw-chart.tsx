@@ -1,11 +1,24 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 
 import { HISTORY_MS, ROUND_MS } from "@/lib/rounds";
 import {
+  HANDLE_INDEXES,
   STROKE_POINTS,
+  dragHandle,
   drawSegment,
+  emptyStroke,
+  gridLines,
+  handleSeconds,
   pointFraction,
   pointIndexAt,
+  redraw,
   snapStroke,
   type Stroke,
   type StrokePoint,
@@ -23,7 +36,7 @@ type Props = {
   /** The chart shows -yMax% to +yMax%. */
   yMax: number;
   stroke: Stroke;
-  /** Present while the player may draw. */
+  /** Present while the player may edit. Called once per finished edit with the new line. */
   onStroke?: (stroke: Stroke) => void;
   /** The locked-in 30 points, once locked. */
   locked: number[] | null;
@@ -33,6 +46,14 @@ type Props = {
 };
 
 const PAD = { left: 46, right: 10, top: 18, bottom: 28 };
+/** A handle answers within this distance of its centre: a 44 px target for fingers. */
+const TOUCH_REACH = 22;
+const MOUSE_REACH = 13;
+
+/** What the pointer is doing between press and release. */
+type Gesture =
+  | { kind: "draw"; base: Stroke; patch: Stroke; last: StrokePoint }
+  | { kind: "handle"; handle: number; base: number[] };
 
 /** Slides the end of the real price line to each new price instead of jumping. */
 function useTweenedTip(real: RealPoint[]): RealPoint | null {
@@ -81,8 +102,20 @@ export function DrawChart({
 }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  const lastPoint = useRef<StrokePoint | null>(null);
+  const gesture = useRef<Gesture | null>(null);
+  // The line while an edit is in progress; the parent gets it when the pointer lifts.
+  const [working, setWorking] = useState<Stroke | null>(null);
+  const workingRef = useRef<Stroke | null>(null);
+  const clipId = useId();
   const tip = useTweenedTip(real);
+  const editable = onStroke !== undefined;
+
+  useEffect(() => {
+    if (editable) return;
+    gesture.current = null;
+    workingRef.current = null;
+    setWorking(null);
+  }, [editable]);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -107,22 +140,25 @@ export function DrawChart({
     const clamped = Math.min(yMax, Math.max(-yMax, pct));
     return PAD.top + ((yMax - clamped) / (2 * yMax)) * plotH;
   };
+  // History and real prices are not clamped: what leaves the range is clipped at the edge.
+  const yFree = (pct: number) => PAD.top + ((yMax - pct) / (2 * yMax)) * plotH;
   const xHistory = (t: number) =>
     PAD.left + ((t - (anchor - HISTORY_MS)) / HISTORY_MS) * (nowX - PAD.left);
   const xPoint = (index: number) => nowX + pointFraction(index) * drawW;
   const xReal = (ms: number) => nowX + (Math.min(ROUND_MS, Math.max(0, ms)) / ROUND_MS) * drawW;
 
   const historyPath = history
-    .map((p, i) => `${i === 0 ? "M" : "L"}${xHistory(p.t).toFixed(1)},${y(p.pct).toFixed(1)}`)
+    .map((p, i) => `${i === 0 ? "M" : "L"}${xHistory(p.t).toFixed(1)},${yFree(p.pct).toFixed(1)}`)
     .join(" ");
 
   // The player's line: the locked points, or what has been drawn so far.
+  const shown = working ?? stroke;
   let playerValues: number[] = locked ?? [];
   if (!locked) {
-    const snapped = snapStroke(stroke);
+    const snapped = snapStroke(shown);
     if (snapped) {
       let lastKnown = -1;
-      stroke.forEach((v, i) => {
+      shown.forEach((v, i) => {
         if (v !== null) lastKnown = i;
       });
       playerValues = snapped.slice(0, lastKnown + 1);
@@ -141,37 +177,80 @@ export function DrawChart({
         realShown.map((p) => `L${xReal(p.ms).toFixed(1)},${y(p.pct).toFixed(1)}`).join(" ")
       : "";
 
-  const pointFromEvent = (event: ReactPointerEvent<SVGRectElement>): StrokePoint => {
+  // Handles appear once a whole line exists.
+  const line = !locked && editable && playerValues.length === STROKE_POINTS ? playerValues : null;
+  const handles = line
+    ? HANDLE_INDEXES.map((index, handle) => ({ handle, index, value: line[index] ?? 0 }))
+    : [];
+
+  const valueAt = (py: number) => {
+    const inside = Math.min(PAD.top + plotH, Math.max(PAD.top, py));
+    return yMax - ((inside - PAD.top) / plotH) * 2 * yMax;
+  };
+  const positionOf = (event: ReactPointerEvent<SVGRectElement>) => {
     const svg = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
-    if (!svg) return { index: 0, value: 0 };
-    const px = event.clientX - svg.left;
-    const py = Math.min(PAD.top + plotH, Math.max(PAD.top, event.clientY - svg.top));
-    return {
-      index: pointIndexAt((px - nowX) / drawW),
-      value: yMax - ((py - PAD.top) / plotH) * 2 * yMax,
-    };
+    return svg ? { px: event.clientX - svg.left, py: event.clientY - svg.top } : null;
+  };
+  const show = (next: Stroke | null) => {
+    workingRef.current = next;
+    setWorking(next);
   };
 
   const onDown = (event: ReactPointerEvent<SVGRectElement>) => {
-    if (!onStroke) return;
+    const at = positionOf(event);
+    if (!onStroke || !at || gesture.current) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    const point = pointFromEvent(event);
-    lastPoint.current = point;
-    onStroke(drawSegment(stroke, null, point));
+
+    const reach = event.pointerType === "mouse" ? MOUSE_REACH : TOUCH_REACH;
+    let grabbed: number | null = null;
+    let nearest = reach;
+    for (const h of handles) {
+      const distance = Math.hypot(at.px - xPoint(h.index), at.py - y(h.value));
+      if (distance <= nearest) {
+        nearest = distance;
+        grabbed = h.handle;
+      }
+    }
+    if (line && grabbed !== null) {
+      gesture.current = { kind: "handle", handle: grabbed, base: line };
+      show(line);
+      return;
+    }
+    const point = { index: pointIndexAt((at.px - nowX) / drawW), value: valueAt(at.py) };
+    const patch = drawSegment(emptyStroke(), null, point);
+    gesture.current = { kind: "draw", base: stroke, patch, last: point };
+    show(redraw(stroke, patch));
   };
   const onMove = (event: ReactPointerEvent<SVGRectElement>) => {
-    if (!onStroke || !lastPoint.current) return;
-    const point = pointFromEvent(event);
-    onStroke(drawSegment(stroke, lastPoint.current, point));
-    lastPoint.current = point;
+    const current = gesture.current;
+    const at = positionOf(event);
+    if (!onStroke || !current || !at) return;
+    if (current.kind === "handle") {
+      show(dragHandle(current.base, current.handle, valueAt(at.py)));
+      return;
+    }
+    const point = { index: pointIndexAt((at.px - nowX) / drawW), value: valueAt(at.py) };
+    current.patch = drawSegment(current.patch, current.last, point);
+    current.last = point;
+    show(redraw(current.base, current.patch));
   };
   const onUp = () => {
-    lastPoint.current = null;
+    const done = gesture.current && workingRef.current ? snapStroke(workingRef.current) : null;
+    gesture.current = null;
+    show(null);
+    if (done && onStroke) onStroke(done);
   };
 
-  const digits = yMax < 2 ? 2 : 1;
-  const gridValues = [yMax, yMax / 2, 0, -yMax / 2, -yMax];
+  const { step: gridStep, values: gridValues } = gridLines(yMax);
+  const digits = gridStep < 0.1 ? 3 : Math.abs(gridStep * 10 - Math.round(gridStep * 10)) < 1e-6 ? 1 : 2;
+  const onHandleKey = (event: ReactKeyboardEvent<SVGCircleElement>, handle: number, value: number) => {
+    const direction = event.key === "ArrowUp" ? 1 : event.key === "ArrowDown" ? -1 : 0;
+    if (!line || !onStroke || direction === 0) return;
+    event.preventDefault();
+    const moved = Math.min(yMax, Math.max(-yMax, value + (direction * gridStep) / 5));
+    onStroke(dragHandle(line, handle, moved));
+  };
 
   return (
     <div ref={boxRef} className="w-full select-none" style={{ height }}>
@@ -203,6 +282,12 @@ export function DrawChart({
               strokeWidth={1}
             />
           ))}
+
+          <defs>
+            <clipPath id={clipId}>
+              <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} />
+            </clipPath>
+          </defs>
 
           {/* grid */}
           {gridValues.map((value) => (
@@ -248,6 +333,7 @@ export function DrawChart({
           {historyPath && (
             <path
               d={historyPath}
+              clipPath={`url(#${clipId})`}
               fill="none"
               className="stroke-foreground"
               strokeWidth={2}
@@ -318,6 +404,27 @@ export function DrawChart({
             />
           )}
 
+          {handles.map((h) => (
+            <circle
+              key={h.handle}
+              data-testid={`handle-${handleSeconds(h.handle)}`}
+              role="slider"
+              tabIndex={0}
+              aria-label={`Your call at ${handleSeconds(h.handle)} seconds`}
+              aria-orientation="vertical"
+              aria-valuemin={-yMax}
+              aria-valuemax={yMax}
+              aria-valuenow={Number(h.value.toFixed(3))}
+              aria-valuetext={`${h.value >= 0 ? "+" : ""}${h.value.toFixed(2)}%`}
+              cx={xPoint(h.index)}
+              cy={y(h.value)}
+              r={narrow ? 8 : 7}
+              className="fill-background stroke-player outline-hidden focus-visible:stroke-foreground"
+              strokeWidth={3}
+              onKeyDown={(event) => onHandleKey(event, h.handle, h.value)}
+            />
+          ))}
+
           {/* pointer surface */}
           <rect
             data-testid="draw-area"
@@ -326,7 +433,7 @@ export function DrawChart({
             width={drawW}
             height={plotH}
             fill="transparent"
-            className={onStroke ? "cursor-crosshair" : undefined}
+            {...(onStroke ? { className: "cursor-crosshair" } : {})}
             onPointerDown={onDown}
             onPointerMove={onMove}
             onPointerUp={onUp}

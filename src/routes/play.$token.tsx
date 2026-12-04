@@ -7,8 +7,8 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Check, Eraser, Lock } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, Check, Eraser, Lock, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 
 import { CgAttribution } from "@/components/cg-attribution";
 import { DrawChart, type HistoryPoint, type RealPoint } from "@/components/draw-chart";
@@ -19,9 +19,18 @@ import { useNow } from "@/hooks/use-now";
 import { getRoundState } from "@/lib/round-state.functions";
 import { getActiveEntry, getEntryResult, lockIn } from "@/lib/entries.functions";
 import { boardQuery, chartQuery, priceQuery } from "@/lib/queries";
-import { HISTORY_MS, ROUND_MS, formatCountdown, lockTime, openRoundStart, roundPhase } from "@/lib/rounds";
+import {
+  HISTORY_MS,
+  ROUND_MS,
+  closesBefore,
+  formatCountdown,
+  lockTime,
+  openRoundStart,
+  roundPhase,
+  sigma5,
+} from "@/lib/rounds";
 import type { ScoreBreakdown } from "@/lib/score";
-import { emptyStroke, hasInk, snapStroke, type Stroke } from "@/lib/stroke";
+import { drawRange, emptyStroke, hasInk, remember, snapStroke, type Stroke } from "@/lib/stroke";
 import { formatPct, formatPrice } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 
@@ -150,7 +159,24 @@ function Play() {
   const fetchEntry = useServerFn(getActiveEntry);
   const saveEntry = useServerFn(lockIn);
 
-  const [stroke, setStroke] = useState<Stroke>(emptyStroke);
+  // The line being drawn, and the lines before each edit for Undo.
+  const [draft, setDraft] = useState<{ stroke: Stroke; past: Stroke[] }>(() => ({
+    stroke: emptyStroke(),
+    past: [],
+  }));
+  const stroke = draft.stroke;
+  const editStroke = useCallback(
+    (next: Stroke) => setDraft((d) => ({ stroke: next, past: remember(d.past, d.stroke) })),
+    [],
+  );
+  const undo = useCallback(
+    () =>
+      setDraft((d) => {
+        const previous = d.past.at(-1);
+        return previous ? { stroke: previous, past: d.past.slice(0, -1) } : d;
+      }),
+    [],
+  );
   const [lockError, setLockError] = useState<string | null>(null);
   const observe = useServerFn(getRoundState);
 
@@ -167,7 +193,7 @@ function Play() {
     onSuccess: (result) => {
       if (result.ok) {
         queryClient.setQueryData(entryKey, result.entry);
-        setStroke(emptyStroke());
+        setDraft({ stroke: emptyStroke(), past: [] });
         setLockError(null);
       } else {
         setLockError(LOCK_ERRORS[result.error]);
@@ -193,6 +219,20 @@ function Play() {
   });
   const livePrice = price.price;
   const liveAt = price.fetchedAt;
+
+  // Ctrl/Cmd+Z steps back while the line can still be edited.
+  const canEdit = entry === null && !lock.isPending;
+  useEffect(() => {
+    if (!canEdit) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      if (event.key.toLowerCase() !== "z") return;
+      event.preventDefault();
+      undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canEdit, undo]);
 
   if (!token) return <PlayNotFound />;
 
@@ -232,9 +272,10 @@ function Play() {
 
   const drawn = entry?.points ?? stroke.filter((v): v is number => v !== null);
   const peak = (values: number[]) => values.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  // The scale follows the token's volatility (about 3 x sigma5); it only grows past that to
+  // keep a locked call and the real price on screen.
   const yMax = Math.max(
-    0.5,
-    peak(history.map((p) => p.pct)) * 1.25,
+    drawRange(sigma5(closesBefore(candles, anchor))),
     peak(real.map((p) => p.pct)) * 1.2,
     entry ? peak(drawn) : 0,
   );
@@ -381,7 +422,7 @@ function Play() {
           anchor={anchor}
           yMax={yMax}
           stroke={stroke}
-          {...(entry || tooCalm ? {} : { onStroke: setStroke })}
+          {...(entry || tooCalm || lock.isPending ? {} : { onStroke: editStroke })}
           locked={entry?.points ?? null}
           real={real}
           live={phase === "live"}
@@ -403,14 +444,24 @@ function Play() {
       </section>
 
       {!entry && (
-        <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-3">
+        <div className="mt-4 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-2 sm:gap-3">
           <Button
             variant="outline"
             size="lg"
-            className="h-14 rounded-full border-2 px-6 text-base font-bold"
+            className="h-14 rounded-full border-2 px-4 text-base font-bold sm:px-6"
+            disabled={draft.past.length === 0 || lock.isPending}
+            title="Undo (Ctrl/Cmd+Z)"
+            onClick={undo}
+          >
+            <Undo2 aria-hidden="true" /> Undo
+          </Button>
+          <Button
+            variant="outline"
+            size="lg"
+            className="h-14 rounded-full border-2 px-4 text-base font-bold sm:px-6"
             disabled={!hasInk(stroke) || lock.isPending}
             onClick={() => {
-              setStroke(emptyStroke());
+              editStroke(emptyStroke());
               setLockError(null);
             }}
           >

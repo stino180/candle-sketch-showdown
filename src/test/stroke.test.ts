@@ -2,11 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import {
   STEP_SECONDS,
+  HANDLE_INDEXES,
   STROKE_POINTS,
+  UNDO_LIMIT,
+  dragHandle,
+  drawRange,
   drawSegment,
   emptyStroke,
+  gridLines,
+  handleSeconds,
+  monotoneCubic,
   pointFraction,
   pointIndexAt,
+  redraw,
+  remember,
   snapStroke,
 } from "@/lib/stroke";
 import { ROUND_MS, formatCountdown, nextRoundStart, roundPhase } from "@/lib/rounds";
@@ -47,6 +56,136 @@ describe("drawn stroke", () => {
     expect(pointIndexAt(0)).toBe(0);
     expect(pointIndexAt(0.5)).toBe(14);
     expect(pointIndexAt(1)).toBe(29);
+  });
+});
+
+describe("partial redraw", () => {
+  const line = Array.from({ length: STROKE_POINTS }, (_, i) => i / 10);
+
+  it("replaces only the points the new stroke covers", () => {
+    const drawn = drawSegment(emptyStroke(), { index: 10, value: -1 }, { index: 14, value: -2 });
+    const next = redraw(line, drawn);
+    expect(next.slice(0, 10)).toEqual(line.slice(0, 10));
+    expect(next.slice(15)).toEqual(line.slice(15));
+    expect(next[10]).toBe(-1);
+    expect(next[12]).toBeCloseTo(-1.5);
+    expect(next[14]).toBe(-2);
+  });
+
+  it("keeps the rest of the line when drawn right to left or with a single tap", () => {
+    const backwards = redraw(line, drawSegment(emptyStroke(), { index: 20, value: 5 }, { index: 18, value: 5 }));
+    expect(backwards.filter((v, i) => v !== line[i])).toHaveLength(3);
+    const tap = redraw(line, drawSegment(emptyStroke(), null, { index: 29, value: 9 }));
+    expect(tap.slice(0, 29)).toEqual(line.slice(0, 29));
+    expect(tap[29]).toBe(9);
+  });
+
+  it("still snaps to 30 points after a partial redraw", () => {
+    const next = snapStroke(redraw(line, drawSegment(emptyStroke(), null, { index: 3, value: 7 })));
+    expect(next).toHaveLength(STROKE_POINTS);
+    expect(next?.[3]).toBe(7);
+    expect(next?.[4]).toBe(line[4]);
+  });
+});
+
+describe("drag handles", () => {
+  const flat = Array.from({ length: STROKE_POINTS }, () => 1);
+
+  it("sit at 50, 100, 150, 200, 250 and 300 seconds", () => {
+    expect(HANDLE_INDEXES.map((_, h) => handleSeconds(h))).toEqual([50, 100, 150, 200, 250, 300]);
+  });
+
+  it("move their own point exactly and leave the neighboring handles and beyond untouched", () => {
+    const next = dragHandle(flat, 2, 4);
+    expect(next).toHaveLength(STROKE_POINTS);
+    expect(next[14]).toBeCloseTo(4);
+    expect(next.slice(0, 10)).toEqual(flat.slice(0, 10));
+    expect(next.slice(19)).toEqual(flat.slice(19));
+  });
+
+  it("interpolate smoothly between neighbors without overshoot", () => {
+    const next = dragHandle(flat, 2, 4);
+    for (let i = 9; i < 14; i++) {
+      expect(next[i + 1] ?? 0).toBeGreaterThanOrEqual(next[i] ?? 0);
+    }
+    for (let i = 14; i < 19; i++) {
+      expect(next[i + 1] ?? 0).toBeLessThanOrEqual(next[i] ?? 0);
+    }
+    for (const v of next) {
+      expect(v).toBeGreaterThanOrEqual(1 - 1e-9);
+      expect(v).toBeLessThanOrEqual(4 + 1e-9);
+    }
+    // smooth, not a straight ramp: the curve flattens as it reaches the peak
+    expect((next[14] ?? 0) - (next[13] ?? 0)).toBeLessThan((next[12] ?? 0) - (next[11] ?? 0));
+  });
+
+  it("never overshoots on a zigzag of handles", () => {
+    let line = Array.from({ length: STROKE_POINTS }, () => 0);
+    [3, -3, 3, -3, 3, -3].forEach((value, h) => {
+      line = dragHandle(line, h, value);
+    });
+    const knots = [-1, ...HANDLE_INDEXES];
+    for (let k = 0; k < knots.length - 1; k++) {
+      const a = knots[k] ?? 0;
+      const b = knots[k + 1] ?? 0;
+      const ya = a < 0 ? 0 : (line[a] ?? 0);
+      const yb = line[b] ?? 0;
+      for (let i = Math.max(0, a); i <= b; i++) {
+        expect(line[i]).toBeGreaterThanOrEqual(Math.min(ya, yb) - 1e-9);
+        expect(line[i]).toBeLessThanOrEqual(Math.max(ya, yb) + 1e-9);
+      }
+    }
+  });
+
+  it("join the first handle to 0% at the now line and the last handle only moves the tail", () => {
+    const first = dragHandle(flat, 0, 2);
+    expect(first[4]).toBeCloseTo(2);
+    expect(first[0] ?? 0).toBeGreaterThan(0);
+    expect(first[0] ?? 0).toBeLessThan(2);
+    const last = dragHandle(flat, 5, -2);
+    expect(last[29]).toBeCloseTo(-2);
+    expect(last.slice(0, 25)).toEqual(flat.slice(0, 25));
+  });
+
+  it("monotone cubic passes through every knot", () => {
+    const curve = monotoneCubic([0, 1, 3, 4], [0, 2, 2, -1]);
+    expect(curve(0)).toBe(0);
+    expect(curve(1)).toBeCloseTo(2);
+    expect(curve(2)).toBeCloseTo(2);
+    expect(curve(4)).toBe(-1);
+  });
+});
+
+describe("undo history", () => {
+  it("keeps at least 20 steps and drops the oldest beyond the limit", () => {
+    expect(UNDO_LIMIT).toBeGreaterThanOrEqual(20);
+    let past: (number | null)[][] = [];
+    for (let i = 0; i < UNDO_LIMIT + 5; i++) past = remember(past, [i]);
+    expect(past).toHaveLength(UNDO_LIMIT);
+    expect(past[0]).toEqual([5]);
+    expect(past.at(-1)).toEqual([UNDO_LIMIT + 4]);
+  });
+});
+
+describe("drawing area scale", () => {
+  it("is about 3 x sigma5 on round gridlines", () => {
+    expect(drawRange(0.23)).toBeCloseTo(0.75);
+    expect(drawRange(1)).toBe(3);
+    expect(drawRange(0.52)).toBeCloseTo(1.5);
+    for (const sigma of [0.2, 0.37, 0.9, 1.7, 4.4]) {
+      const ratio = drawRange(sigma) / sigma;
+      expect(ratio).toBeGreaterThan(2.4);
+      expect(ratio).toBeLessThan(3.6);
+    }
+  });
+
+  it("falls back to +/-1.5% when volatility is unknown", () => {
+    expect(drawRange(null)).toBe(1.5);
+  });
+
+  it("puts three gridlines on each side of 0%", () => {
+    expect(gridLines(0.75).values).toEqual([-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75]);
+    expect(gridLines(3).values).toEqual([-3, -2, -1, 0, 1, 2, 3]);
   });
 });
 

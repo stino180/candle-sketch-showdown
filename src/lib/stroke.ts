@@ -70,3 +70,124 @@ export function snapStroke(stroke: Stroke): number[] | null {
   }
   return out;
 }
+
+/** Replaces only the points the new stroke covers; every other point of the line stays. */
+export function redraw(line: Stroke, drawn: Stroke): Stroke {
+  return line.map((value, index) => drawn[index] ?? value);
+}
+
+/** The six drag handles sit at 50 s, 100 s, ... 300 s into the round. */
+export const HANDLE_INDEXES = [4, 9, 14, 19, 24, 29] as const;
+
+export function handleSeconds(handle: number): number {
+  return ((HANDLE_INDEXES[handle] ?? 0) + 1) * STEP_SECONDS;
+}
+
+/**
+ * A smooth curve through the knots that never overshoots them (Fritsch–Carlson monotone cubic):
+ * between two knots the curve stays between their two values. `xs` must be increasing.
+ */
+export function monotoneCubic(xs: number[], ys: number[]): (x: number) => number {
+  const n = Math.min(xs.length, ys.length);
+  const at = (list: number[], i: number) => list[i] ?? 0;
+  if (n === 0) return () => 0;
+  if (n === 1) return () => at(ys, 0);
+
+  const widths: number[] = [];
+  const slopes: number[] = [];
+  for (let k = 0; k < n - 1; k++) {
+    const h = at(xs, k + 1) - at(xs, k);
+    widths.push(h);
+    slopes.push((at(ys, k + 1) - at(ys, k)) / h);
+  }
+  const tangents: number[] = [at(slopes, 0)];
+  for (let k = 1; k < n - 1; k++) {
+    const before = at(slopes, k - 1);
+    const after = at(slopes, k);
+    if (before * after <= 0) {
+      // A peak, a dip or a flat stretch: level tangent, so the curve cannot overshoot.
+      tangents.push(0);
+      continue;
+    }
+    const w1 = 2 * at(widths, k) + at(widths, k - 1);
+    const w2 = at(widths, k) + 2 * at(widths, k - 1);
+    tangents.push((w1 + w2) / (w1 / before + w2 / after));
+  }
+  tangents.push(at(slopes, n - 2));
+
+  return (x: number) => {
+    if (x <= at(xs, 0)) return at(ys, 0);
+    if (x >= at(xs, n - 1)) return at(ys, n - 1);
+    let k = 0;
+    while (k < n - 2 && x > at(xs, k + 1)) k++;
+    const h = at(widths, k);
+    const t = (x - at(xs, k)) / h;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return (
+      (2 * t3 - 3 * t2 + 1) * at(ys, k) +
+      (t3 - 2 * t2 + t) * h * at(tangents, k) +
+      (-2 * t3 + 3 * t2) * at(ys, k + 1) +
+      (t3 - t2) * h * at(tangents, k + 1)
+    );
+  };
+}
+
+/**
+ * Moves handle `handle` (0 to 5) to `value`. Only the points between its two neighboring
+ * handles change (the "now" line at 0% is the first handle's left neighbor); they follow a
+ * monotone cubic through the handles. The neighbors and everything beyond them stay put.
+ */
+export function dragHandle(line: number[], handle: number, value: number): number[] {
+  const index = HANDLE_INDEXES[handle];
+  if (index === undefined) return line.slice();
+  const xs = [-1, ...HANDLE_INDEXES];
+  const ys = [0, ...HANDLE_INDEXES.map((i) => line[i] ?? 0)];
+  ys[handle + 1] = value;
+  const curve = monotoneCubic(xs, ys);
+  const from = xs[handle] ?? -1;
+  const to = xs[handle + 2] ?? STROKE_POINTS;
+  return line.map((old, i) => (i > from && i < to ? curve(i) : old));
+}
+
+/** How many edits Undo can step back through. */
+export const UNDO_LIMIT = 50;
+
+/** Adds a line to the undo history, dropping the oldest once the limit is reached. */
+export function remember(past: Stroke[], stroke: Stroke): Stroke[] {
+  return [...past, stroke].slice(-UNDO_LIMIT);
+}
+
+const NICE_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+
+/** The closest round number (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 times a power of ten). */
+export function niceStep(value: number): number {
+  if (!(value > 0) || !Number.isFinite(value)) return 0.5;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const scaled = value / power;
+  let best = 1;
+  for (const step of NICE_STEPS) {
+    if (Math.abs(step - scaled) < Math.abs(best - scaled)) best = step;
+  }
+  return Number((best * power).toPrecision(6));
+}
+
+/**
+ * The drawing area shows -range% to +range%: about 3 x sigma5 (the token's expected 5-minute
+ * move), rounded so the three gridlines on each side land on round numbers. Unknown
+ * volatility gets +/-1.5%.
+ */
+export function drawRange(sigma: number | null): number {
+  return 3 * niceStep(sigma ?? 0.5);
+}
+
+/** Gridline values for a chart showing -yMax% to +yMax%: three on each side of 0%. */
+export function gridLines(yMax: number): { step: number; values: number[] } {
+  const step = niceStep(yMax / 3);
+  const values: number[] = [];
+  for (let k = -5; k <= 5; k++) {
+    const value = Number((k * step).toPrecision(6));
+    if (Math.abs(value) <= yMax * 1.0001) values.push(value);
+  }
+  return { step, values };
+}
