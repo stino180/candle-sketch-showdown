@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { findToken, loadPrice } from "./cg.server";
+import { findPool, findToken, loadPrice } from "./cg.server";
 import { ROUND_MS, isRoundStart } from "./rounds";
 import { STROKE_POINTS } from "./stroke";
 
@@ -26,6 +26,8 @@ export async function saveEntry(input: {
   }
   const token = await findToken(input.slug);
   if (!token) return { ok: false, error: "unknown_token" };
+  const pool = await findPool(input.slug);
+  if (!pool) return { ok: false, error: "failed" };
 
   const startsAt = new Date(input.roundStart).toISOString();
   const { data: round, error: roundError } = await supabaseAdmin
@@ -34,6 +36,7 @@ export async function saveEntry(input: {
       {
         token_address: token.address,
         token_symbol: token.symbol,
+        pool_address: pool,
         starts_at: startsAt,
         ends_at: new Date(input.roundStart + ROUND_MS).toISOString(),
       },

@@ -1,0 +1,2 @@
+ALTER TABLE public.round_prices DROP CONSTRAINT round_prices_round_id_point_index_key;
+COMMENT ON COLUMN public.round_prices.point_index IS 'DEPRECATED: use t_index and round_prices_round_t_index_key; retained only for legacy row shape.';

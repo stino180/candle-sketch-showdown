@@ -87,15 +87,15 @@ async function longTailToken(): Promise<TokenDef | null> {
   const today = new Date().toISOString().slice(0, 10);
   const { data } = await supabaseAdmin
     .from("daily_token")
-    .select("token_address, symbol, name")
-    .lte("day", today)
-    .order("day", { ascending: false })
+    .select("token_address, token_symbol, name")
+    .lte("date", today)
+    .order("date", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (!data) return null;
   return {
-    slug: data.symbol.toLowerCase(),
-    symbol: data.symbol,
+    slug: data.token_symbol.toLowerCase(),
+    symbol: data.token_symbol,
     name: data.name,
     address: data.token_address,
     longTail: true,
@@ -112,6 +112,19 @@ export async function boardTokens(): Promise<TokenDef[]> {
 export async function findToken(slug: string): Promise<TokenDef | null> {
   const tokens = await boardTokens();
   return tokens.find((t) => t.slug === slug) ?? null;
+}
+
+/** Resolve the trusted pool through the same cached metadata used by the chart. */
+export async function findPool(slug: string): Promise<string | null> {
+  try {
+    const tokens = await boardTokens();
+    const token = tokens.find((t) => t.slug === slug);
+    if (!token) return null;
+    return (await tokenInfo(tokens)).value[token.address]?.pool ?? null;
+  } catch (error) {
+    errorCode(error);
+    return null;
+  }
 }
 
 type TokenInfo = { logo: string | null; price: number | null; change1h: number | null; pool: string | null };

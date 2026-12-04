@@ -36,25 +36,37 @@ export type Database = {
       daily_token: {
         Row: {
           created_at: string
+          date: string
           day: string
           name: string
+          pool_address: string
+          reason: string | null
           symbol: string
           token_address: string
+          token_symbol: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          date: string
           day: string
           name: string
+          pool_address: string
+          reason?: string | null
           symbol: string
           token_address: string
+          token_symbol: string
         }
         Update: {
           created_at?: string
+          date?: string
           day?: string
           name?: string
+          pool_address?: string
+          reason?: string | null
           symbol?: string
           token_address?: string
+          token_symbol?: string
         }
         Relationships: []
       }
@@ -62,30 +74,48 @@ export type Database = {
         Row: {
           anchor_at: string | null
           base_price: number | null
+          commit_hash: string | null
+          commit_sig: string | null
           created_at: string
           id: string
           player_id: string
           points: NonNullable<Json>
           round_id: string
+          salt: string | null
+          score: number | null
+          verified: boolean | null
+          wallet: string | null
         }
         ComputedFields: never
         Insert: {
           anchor_at?: string | null
           base_price?: number | null
+          commit_hash?: string | null
+          commit_sig?: string | null
           created_at?: string
           id?: string
           player_id: string
           points: NonNullable<Json>
           round_id: string
+          salt?: string | null
+          score?: number | null
+          verified?: boolean | null
+          wallet?: string | null
         }
         Update: {
           anchor_at?: string | null
           base_price?: number | null
+          commit_hash?: string | null
+          commit_sig?: string | null
           created_at?: string
           id?: string
           player_id?: string
           points?: NonNullable<Json>
           round_id?: string
+          salt?: string | null
+          score?: number | null
+          verified?: boolean | null
+          wallet?: string | null
         }
         Relationships: [
           {
@@ -104,6 +134,8 @@ export type Database = {
           price: number
           recorded_at: string
           round_id: string
+          sampled_at: string
+          t_index: number
         }
         ComputedFields: never
         Insert: {
@@ -112,6 +144,8 @@ export type Database = {
           price: number
           recorded_at?: string
           round_id: string
+          sampled_at: string
+          t_index: number
         }
         Update: {
           id?: string
@@ -119,6 +153,8 @@ export type Database = {
           price?: number
           recorded_at?: string
           round_id?: string
+          sampled_at?: string
+          t_index?: number
         }
         Relationships: [
           {
@@ -136,6 +172,9 @@ export type Database = {
           end_price: number | null
           ends_at: string
           id: string
+          p0: number | null
+          pool_address: string
+          sigma5: number | null
           start_price: number | null
           starts_at: string
           status: string
@@ -148,6 +187,9 @@ export type Database = {
           end_price?: number | null
           ends_at: string
           id?: string
+          p0?: number | null
+          pool_address: string
+          sigma5?: number | null
           start_price?: number | null
           starts_at: string
           status?: string
@@ -159,6 +201,9 @@ export type Database = {
           end_price?: number | null
           ends_at?: string
           id?: string
+          p0?: number | null
+          pool_address?: string
+          sigma5?: number | null
           start_price?: number | null
           starts_at?: string
           status?: string

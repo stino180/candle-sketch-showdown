@@ -38,3 +38,4 @@ use the editor.
 - Round prices are sampled by active viewers every 10 seconds using the 30-second CoinGecko cache; no background scheduler. Why: no scoring is implemented and idle rounds should incur no polling cost.
 - Pure game rules live in `src/lib/stroke.ts` and `src/lib/rounds.ts` with tests in `src/test/stroke.test.ts`. Why: drawing snap and round timing must stay testable without a browser.
 - Charts are hand-drawn SVG in `src/components/draw-chart.tsx`; times render only after mount (`useNow`). Why: the drawing area needs pointer input and server and browser clocks differ.
+- Schema field transitions are additive, with database triggers synchronizing retained legacy fields; price samples use the canonical round/time-index uniqueness key. Why: stored rounds and existing callers must survive schema upgrades without losing data.
