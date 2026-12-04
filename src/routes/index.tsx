@@ -97,6 +97,7 @@ function TokenCard({ token, countdown }: { token: BoardToken; countdown: string 
       className={cn(
         "group relative flex h-full flex-col gap-4 rounded-3xl border-2 border-border bg-card p-5 shadow-pop transition-transform hover:-translate-y-1",
         token.longTail && "border-player/70",
+        token.tooCalm && "opacity-50 grayscale hover:translate-y-0",
       )}
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
@@ -144,12 +145,18 @@ function TokenCard({ token, countdown }: { token: BoardToken; countdown: string 
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
-        <p className="text-sm text-muted-foreground">
-          Next round in <span className="font-bold text-foreground tabular">{countdown}</span>
-        </p>
-        <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-sm font-extrabold text-primary-foreground">
-          Call it <ArrowRight className="size-4" aria-hidden="true" />
-        </span>
+        {token.tooCalm ? (
+          <p className="text-sm font-bold text-muted-foreground">Too calm to call right now</p>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Next round in <span className="font-bold text-foreground tabular">{countdown}</span>
+            </p>
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-sm font-extrabold text-primary-foreground">
+              Call it <ArrowRight className="size-4" aria-hidden="true" />
+            </span>
+          </>
+        )}
       </div>
     </article>
   );

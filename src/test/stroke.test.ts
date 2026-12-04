@@ -58,9 +58,9 @@ describe("rounds", () => {
     expect(nextRoundStart(base - 1)).toBe(base);
   });
 
-  it("wait, then run for 5 minutes, then finish", () => {
+  it("lock, then run for 5 minutes, then finish", () => {
     const start = Date.UTC(2026, 11, 3, 20, 45, 0);
-    expect(roundPhase(start, start - 1)).toBe("waiting");
+    expect(roundPhase(start, start - 1)).toBe("locked");
     expect(roundPhase(start, start)).toBe("live");
     expect(roundPhase(start, start + ROUND_MS - 1)).toBe("live");
     expect(roundPhase(start, start + ROUND_MS)).toBe("done");

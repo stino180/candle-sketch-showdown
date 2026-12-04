@@ -2,11 +2,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { loadBoard, loadChart, loadPrice } from "./cg.server";
+import { loadChart, loadPrice } from "./cg.server";
+import { loadBoardWithGate } from "./round-engine.server";
 
 const slugInput = z.object({ slug: z.string().regex(/^[a-z0-9]{1,24}$/) });
 
-export const getBoard = createServerFn({ method: "GET" }).handler(async () => loadBoard());
+export const getBoard = createServerFn({ method: "GET" }).handler(async () => loadBoardWithGate());
 
 export const getChart = createServerFn({ method: "GET" })
   .inputValidator((d) => slugInput.parse(d))

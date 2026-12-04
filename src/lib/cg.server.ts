@@ -127,6 +127,17 @@ export async function findPool(slug: string): Promise<string | null> {
   }
 }
 
+/** The trusted pool of each token by mint address; empty when CoinGecko cannot be reached. */
+export async function tokenPools(tokens: TokenDef[]): Promise<Record<string, string | null>> {
+  try {
+    const info = (await tokenInfo(tokens)).value;
+    return Object.fromEntries(tokens.map((t) => [t.address, info[t.address]?.pool ?? null]));
+  } catch (error) {
+    errorCode(error);
+    return {};
+  }
+}
+
 type TokenInfo = { logo: string | null; price: number | null; change1h: number | null; pool: string | null };
 
 async function tokenInfo(tokens: TokenDef[]): Promise<Cached<Record<string, TokenInfo>>> {
@@ -172,13 +183,13 @@ async function tokenInfo(tokens: TokenDef[]): Promise<Cached<Record<string, Toke
 
 export async function loadBoard(): Promise<BoardResult> {
   const tokens = await boardTokens();
-  const blank = (t: TokenDef): BoardToken => ({ ...t, logo: null, price: null, change1h: null });
+  const blank = (t: TokenDef): BoardToken => ({ ...t, logo: null, price: null, change1h: null, tooCalm: false });
   try {
     const info = (await tokenInfo(tokens)).value;
     return {
       tokens: tokens.map((t) => {
         const i = info[t.address];
-        return i ? { ...t, logo: i.logo, price: i.price, change1h: i.change1h } : blank(t);
+        return i ? { ...t, logo: i.logo, price: i.price, change1h: i.change1h, tooCalm: false } : blank(t);
       }),
       error: null,
     };

@@ -130,6 +130,7 @@ export type Database = {
       round_prices: {
         Row: {
           id: string
+          is_real: boolean
           point_index: number
           price: number
           recorded_at: string
@@ -140,6 +141,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           id?: string
+          is_real?: boolean
           point_index: number
           price: number
           recorded_at?: string
@@ -149,6 +151,7 @@ export type Database = {
         }
         Update: {
           id?: string
+          is_real?: boolean
           point_index?: number
           price?: number
           recorded_at?: string
@@ -174,7 +177,9 @@ export type Database = {
           id: string
           p0: number | null
           pool_address: string
+          real_samples: number | null
           sigma5: number | null
+          sol_sigma5: number | null
           start_price: number | null
           starts_at: string
           status: string
@@ -189,7 +194,9 @@ export type Database = {
           id?: string
           p0?: number | null
           pool_address: string
+          real_samples?: number | null
           sigma5?: number | null
+          sol_sigma5?: number | null
           start_price?: number | null
           starts_at: string
           status?: string
@@ -203,7 +210,9 @@ export type Database = {
           id?: string
           p0?: number | null
           pool_address?: string
+          real_samples?: number | null
           sigma5?: number | null
+          sol_sigma5?: number | null
           start_price?: number | null
           starts_at?: string
           status?: string

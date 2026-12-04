@@ -49,6 +49,8 @@ export type BoardToken = TokenDef & {
   logo: string | null;
   price: number | null;
   change1h: number | null;
+  /** True when the token's expected 5-minute move is too small for its next round. */
+  tooCalm: boolean;
 };
 
 export type BoardResult = {

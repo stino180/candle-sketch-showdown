@@ -35,7 +35,8 @@ use the editor.
 - CoinGecko answers are cached in the `cg_cache` table for 30 seconds, never in server memory. Why: server instances keep no state between requests.
 - `cg-proxy` only serves tokens on the board (`FIXED_TOKENS` plus the latest `daily_token` row). Why: an open proxy would let anyone spend the key.
 - Game writes use server functions with validated inputs and server-issued HttpOnly guest capabilities; no browser-supplied player IDs or prices. Why: guests can play without wallets while predictions remain private and price observations trusted.
-- Round prices are sampled by active viewers every 10 seconds using the 30-second CoinGecko cache; no background scheduler. Why: no scoring is implemented and idle rounds should incur no polling cost.
-- Pure game rules live in `src/lib/stroke.ts` and `src/lib/rounds.ts` with tests in `src/test/stroke.test.ts`. Why: drawing snap and round timing must stay testable without a browser.
+- Round bookkeeping (current rounds, sigma5, price samples, gap fill, done/void) lives in `src/lib/round-engine.server.ts` and is idempotent; viewers call it every 10 seconds and the managed schedule calls `/api/public/jobs/tick-rounds` (guarded by `authenticateCronRequest`). Why: rounds must be sampled and closed even when nobody watches, and both callers may run at once.
+- A round's p0 is always the stored `round_prices` row at `t_index` 0; `entries.base_price` is display only. Why: every entry in a round shares one baseline.
+- Pure game rules live in `src/lib/stroke.ts` and `src/lib/rounds.ts` with tests in `src/test/stroke.test.ts` and `src/test/rounds.test.ts`. Why: drawing snap and round timing must stay testable without a browser.
 - Charts are hand-drawn SVG in `src/components/draw-chart.tsx`; times render only after mount (`useNow`). Why: the drawing area needs pointer input and server and browser clocks differ.
 - Schema field transitions are additive, with database triggers synchronizing retained legacy fields; price samples use the canonical round/time-index uniqueness key. Why: stored rounds and existing callers must survive schema upgrades without losing data.

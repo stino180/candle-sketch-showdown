@@ -19,7 +19,7 @@ import { useNow } from "@/hooks/use-now";
 import { getRoundState } from "@/lib/round-state.functions";
 import { getActiveEntry, lockIn } from "@/lib/entries.functions";
 import { boardQuery, chartQuery, priceQuery } from "@/lib/queries";
-import { HISTORY_MS, ROUND_MS, formatCountdown, nextRoundStart, roundPhase } from "@/lib/rounds";
+import { HISTORY_MS, ROUND_MS, formatCountdown, lockTime, openRoundStart, roundPhase } from "@/lib/rounds";
 import { emptyStroke, hasInk, snapStroke, type Stroke } from "@/lib/stroke";
 import { formatPct, formatPrice } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
@@ -91,7 +91,8 @@ function PlayError({ reset }: ErrorComponentProps) {
 }
 
 const LOCK_ERRORS = {
-  round_started: "That round already started. Lock in again for the next one.",
+  locked: "Lock-in just closed for that round. Lock in again for the next one.",
+  too_calm: "Too calm to call right now.",
   already_entered: "You already locked in a call for this round.",
   unknown_token: "This token isn't on today's board any more.",
   failed: "That didn't save. Try again.",
@@ -139,7 +140,7 @@ function Play() {
   const roundStart = entry?.roundStart ?? null;
   const { data: roundState } = useQuery({
     queryKey: ["round-state", slug, roundStart],
-    queryFn: () => roundStart === null ? Promise.resolve({ prices: [] }) : observe({ data: { slug, roundStart } }),
+    queryFn: () => roundStart === null ? Promise.resolve({ p0: null, status: null, prices: [] }) : observe({ data: { slug, roundStart } }),
     enabled: roundStart !== null,
     refetchInterval: 10_000,
   });
@@ -152,13 +153,13 @@ function Play() {
   const lastCandle = candles.at(-1);
   const clock = now ?? liveAt ?? (lastCandle ? lastCandle.t + MINUTE : 0);
   const phase = entry ? roundPhase(entry.roundStart, clock) : "draw";
-  const started = entry !== null && phase !== "waiting";
+  const started = entry !== null && (phase === "live" || phase === "done");
   const latestPrice = livePrice ?? lastCandle?.close ?? null;
 
-  // Before the round the chart is measured from the latest price; once it starts, from the
-  // price at the start of the round, so the player's line and the real line share a zero.
-  const anchor = entry?.anchorAt ?? clock;
-  const base = entry?.basePrice ?? latestPrice;
+  // Before the round the chart is measured from the latest price; once it starts, from p0,
+  // the round's price at its start, so every player's line and the real line share a zero.
+  const anchor = started ? entry.roundStart : clock;
+  const base = started ? (roundState?.p0 ?? latestPrice) : latestPrice;
   const pct = (value: number) => (base ? (value / base - 1) * 100 : 0);
 
   const history: HistoryPoint[] = [];
@@ -191,8 +192,11 @@ function Play() {
     entry ? peak(drawn) : 0,
   );
 
-  const target = entry?.roundStart ?? (now === null ? null : nextRoundStart(now));
+  const target = entry?.roundStart ?? (now === null ? null : openRoundStart(now));
   const untilStart = target === null || now === null ? null : target - now;
+  const untilLock = target === null || now === null ? null : lockTime(target) - now;
+  const tooCalm = token.tooCalm && !entry;
+  const isVoid = roundState?.status === "void";
   const untilEnd = target === null || now === null ? null : target + ROUND_MS - now;
   const show = (ms: number | null) => (ms === null ? "–:––" : formatCountdown(ms));
   const up = (token.change1h ?? 0) >= 0;
@@ -248,22 +252,44 @@ function Play() {
       >
         {phase === "draw" && (
           <>
-            <p className="font-bold">Draw the next round</p>
+            <p className="font-bold">{tooCalm ? "Too calm to call right now" : "Draw the next round"}</p>
             <p className="text-sm text-muted-foreground">
-              Starts in <span className="font-bold text-foreground tabular">{show(untilStart)}</span>
+              {tooCalm ? (
+                "This token is barely moving. Check back next round."
+              ) : (
+                <>
+                  Locks in <span className="font-bold text-foreground tabular">{show(untilLock)}</span>
+                </>
+              )}
             </p>
           </>
         )}
-        {phase === "waiting" && (
+        {phase === "open" && entry && (
           <>
-            <p className="flex items-center gap-2 font-bold">
-              <Check className="size-4 text-primary" aria-hidden="true" />
-              Waiting for round to start
-            </p>
+            <div>
+              <p className="flex items-center gap-2 font-bold">
+                <Check className="size-4 text-primary" aria-hidden="true" />
+                Your call is in
+              </p>
+              {entry.basePrice !== null && (
+                <p className="text-xs text-muted-foreground">
+                  Price when you locked in: {formatPrice(entry.basePrice)}
+                </p>
+              )}
+            </div>
             <p className="font-display text-2xl font-extrabold text-primary tabular">
-              {show(untilStart)}
+              <span className="text-sm font-bold text-muted-foreground">Locks in</span> {show(untilLock)}
             </p>
           </>
+        )}
+        {phase === "locked" && (
+          <p className="flex items-center gap-2 font-bold">
+            <Lock className="size-4 text-primary" aria-hidden="true" />
+            Locked — round starts in{" "}
+            <span className="font-display text-2xl font-extrabold text-primary tabular">
+              {show(untilStart)}
+            </span>
+          </p>
         )}
         {phase === "live" && (
           <>
@@ -278,7 +304,9 @@ function Play() {
         )}
         {phase === "done" && (
           <>
-            <p className="font-bold">Round over</p>
+            <p className="font-bold">
+              {isVoid ? "Round void — not enough price data" : "Round over"}
+            </p>
             <Button
               className="rounded-full font-bold"
               onClick={() => queryClient.setQueryData(entryKey, null)}
@@ -296,7 +324,7 @@ function Play() {
           anchor={anchor}
           yMax={yMax}
           stroke={stroke}
-          {...(entry ? {} : { onStroke: setStroke })}
+          {...(entry || tooCalm ? {} : { onStroke: setStroke })}
           locked={entry?.points ?? null}
           real={real}
           live={phase === "live"}
@@ -334,10 +362,10 @@ function Play() {
           <Button
             size="lg"
             className="h-14 rounded-full text-lg font-extrabold shadow-pop"
-            disabled={!snapped || !latestPrice || now === null || lock.isPending}
+            disabled={!snapped || !latestPrice || now === null || tooCalm || lock.isPending}
             onClick={() => {
               if (!snapped) return;
-              lock.mutate({ roundStart: nextRoundStart(Date.now()), points: snapped });
+              lock.mutate({ roundStart: openRoundStart(Date.now()), points: snapped });
             }}
           >
             <Lock aria-hidden="true" /> {lock.isPending ? "Locking…" : "Lock in"}

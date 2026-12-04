@@ -1,12 +1,13 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { findPool, findToken, loadPrice } from "./cg.server";
-import { ROUND_MS, isRoundStart } from "./rounds";
+import { currentVolatility } from "./round-engine.server";
+import { ROUND_MS, canLockIn, isTooCalm, lockTime } from "./rounds";
 import { STROKE_POINTS } from "./stroke";
 
 export type ActiveEntry = { roundStart: number; points: number[]; basePrice: number | null; anchorAt: number };
 export type LockInResult =
   | { ok: true; entry: ActiveEntry }
-  | { ok: false; error: "round_started" | "already_entered" | "unknown_token" | "failed" };
+  | { ok: false; error: "locked" | "too_calm" | "already_entered" | "unknown_token" | "failed" };
 
 function readPoints(value: unknown): number[] | null {
   if (!Array.isArray(value) || value.length !== STROKE_POINTS) return null;
@@ -20,12 +21,13 @@ export async function saveEntry(input: {
   points: number[];
 }): Promise<LockInResult> {
   const now = Date.now();
-  // A prediction is only accepted for the next round, before it starts.
-  if (!isRoundStart(input.roundStart) || input.roundStart <= now || input.roundStart > now + ROUND_MS) {
-    return { ok: false, error: "round_started" };
-  }
+  // A call is only accepted for the nearest round, up to 60 seconds before it starts.
+  if (!canLockIn(input.roundStart, now)) return { ok: false, error: "locked" };
   const token = await findToken(input.slug);
   if (!token) return { ok: false, error: "unknown_token" };
+  // A token that barely moves gets no round.
+  const volatility = await currentVolatility(now);
+  if (isTooCalm(volatility[token.address] ?? null)) return { ok: false, error: "too_calm" };
   const pool = await findPool(input.slug);
   if (!pool) return { ok: false, error: "failed" };
 
@@ -51,7 +53,7 @@ export async function saveEntry(input: {
 
   const price = await loadPrice(input.slug);
   const anchorAt = Date.now();
-  if (anchorAt >= input.roundStart) return { ok: false, error: "round_started" };
+  if (anchorAt >= lockTime(input.roundStart)) return { ok: false, error: "locked" };
   const { error } = await supabaseAdmin
     .from("entries")
     .insert({ round_id: round.id, player_id: input.playerId, points: input.points, base_price: price.price, anchor_at: new Date(anchorAt).toISOString() });
@@ -63,6 +65,7 @@ export async function saveEntry(input: {
   return { ok: true, entry: { roundStart: input.roundStart, points: input.points, basePrice: price.price, anchorAt } };
 }
 
+// base_price is the price when the player locked in, kept for display only: points are % change from the round's p0.
 /** The player's entry for a round of this token that has not finished yet, if any. */
 export async function findActiveEntry(slug: string, playerId: string): Promise<ActiveEntry | null> {
   const token = await findToken(slug);
