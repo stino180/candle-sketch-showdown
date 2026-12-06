@@ -5,11 +5,14 @@ import { ROUND_MS, SAMPLE_COUNT, canLockIn, isTooCalm, isRoundStart, lockTime } 
 import { scoreEntry, type ScoreBreakdown } from "./score";
 import { SOL_MINT } from "./tokens";
 import { STROKE_POINTS } from "./stroke";
+import { canonicalPoints, commitHash, commitMessage, memoText } from "./commit";
+import { verifyCommit } from "./commit.server";
 
-export type ActiveEntry = { roundStart: number; points: number[]; basePrice: number | null; anchorAt: number };
+export type CommitInfo = { wallet: string; signature: string; verified: boolean };
+export type ActiveEntry = { roundStart: number; points: number[]; basePrice: number | null; anchorAt: number; commit: CommitInfo | null };
 export type LockInResult =
   | { ok: true; entry: ActiveEntry }
-  | { ok: false; error: "locked" | "too_calm" | "already_entered" | "unknown_token" | "failed" };
+  | { ok: false; error: "locked" | "too_calm" | "already_entered" | "unknown_token" | "failed" | "commit_invalid" };
 
 function readPoints(value: unknown): number[] | null {
   if (!Array.isArray(value) || value.length !== STROKE_POINTS) return null;
@@ -21,6 +24,8 @@ export async function saveEntry(input: {
   playerId: string;
   roundStart: number;
   points: number[];
+  /** A wallet player's devnet commit: who signed, the secret salt, and the transaction. */
+  commit?: { wallet: string; salt: string; signature: string } | undefined;
 }): Promise<LockInResult> {
   const now = Date.now();
   // A call is only accepted for the nearest round, up to 60 seconds before it starts.
@@ -56,15 +61,47 @@ export async function saveEntry(input: {
   const price = await loadPrice(input.slug);
   const anchorAt = Date.now();
   if (anchorAt >= lockTime(input.roundStart)) return { ok: false, error: "locked" };
-  const { error } = await supabaseAdmin
+  const points = canonicalPoints(input.points);
+  const hash = input.commit
+    ? await commitHash({ slug: input.slug, roundStart: input.roundStart, wallet: input.commit.wallet, points, salt: input.commit.salt })
+    : null;
+  const { data: saved, error } = await supabaseAdmin
     .from("entries")
-    .insert({ round_id: round.id, player_id: input.playerId, points: input.points, base_price: price.price, anchor_at: new Date(anchorAt).toISOString() });
-  if (error) {
-    if (error.code === "23505") return { ok: false, error: "already_entered" };
+    .insert({
+      round_id: round.id,
+      player_id: input.playerId,
+      points,
+      base_price: price.price,
+      anchor_at: new Date(anchorAt).toISOString(),
+      ...(input.commit && hash
+        ? { wallet: input.commit.wallet, salt: input.commit.salt, commit_sig: input.commit.signature, commit_hash: hash, verified: false }
+        : {}),
+    })
+    .select("id")
+    .single();
+  if (error || !saved) {
+    if (error?.code === "23505") return { ok: false, error: "already_entered" };
     console.error(error);
     return { ok: false, error: "failed" };
   }
-  return { ok: true, entry: { roundStart: input.roundStart, points: input.points, basePrice: price.price, anchorAt } };
+
+  let commit: CommitInfo | null = null;
+  if (input.commit && hash) {
+    // The entry is saved in time; now check the onchain commit. A transaction devnet hasn't shown
+    // yet stays pending and is settled again before scoring. A wrong one removes the entry.
+    const check = await verifyCommit(input.commit.signature, {
+      wallet: input.commit.wallet,
+      memo: memoText(hash),
+      deadline: lockTime(input.roundStart),
+    });
+    if (check !== "verified" && check !== "pending") {
+      await supabaseAdmin.from("entries").delete().eq("id", saved.id);
+      return { ok: false, error: "commit_invalid" };
+    }
+    if (check === "verified") await supabaseAdmin.from("entries").update({ verified: true }).eq("id", saved.id);
+    commit = { wallet: input.commit.wallet, signature: input.commit.signature, verified: check === "verified" };
+  }
+  return { ok: true, entry: { roundStart: input.roundStart, points, basePrice: price.price, anchorAt, commit } };
 }
 
 // base_price is the price when the player locked in, kept for display only: points are % change from the round's p0.
@@ -81,7 +118,7 @@ export async function findActiveEntry(slug: string, playerId: string): Promise<A
   if (!rounds || rounds.length === 0) return null;
   const { data: entries } = await supabaseAdmin
     .from("entries")
-    .select("round_id, points, base_price, anchor_at, created_at")
+    .select("round_id, points, base_price, anchor_at, created_at, wallet, commit_sig, verified")
     .eq("player_id", playerId)
     .in(
       "round_id",
@@ -90,12 +127,21 @@ export async function findActiveEntry(slug: string, playerId: string): Promise<A
   for (const round of rounds) {
     const entry = entries?.find((e) => e.round_id === round.id);
     const points = entry ? readPoints(entry.points) : null;
-    if (points && entry) return { roundStart: Date.parse(round.starts_at), points, basePrice: entry.base_price === null ? null : Number(entry.base_price), anchorAt: Date.parse(entry.anchor_at ?? entry.created_at) };
+    if (points && entry)
+      return {
+        roundStart: Date.parse(round.starts_at),
+        points,
+        basePrice: entry.base_price === null ? null : Number(entry.base_price),
+        anchorAt: Date.parse(entry.anchor_at ?? entry.created_at),
+        commit: entry.wallet && entry.commit_sig ? { wallet: entry.wallet, signature: entry.commit_sig, verified: entry.verified === true } : null,
+      };
   }
   return null;
 }
 
-export type EntryResult = { status: string | null; result: ScoreBreakdown | null };
+/** After the round, everything needed to check the commit by hand. */
+export type RevealedCommit = CommitInfo & { hash: string; salt: string; message: string };
+export type EntryResult = { status: string | null; result: ScoreBreakdown | null; commit?: RevealedCommit | null };
 
 /** The player's saved score for a finished round, with the breakdown behind it. */
 export async function findEntryResult(slug: string, playerId: string, roundStart: number): Promise<EntryResult> {
@@ -112,7 +158,7 @@ export async function findEntryResult(slug: string, playerId: string, roundStart
   if (!round) return none;
   if (round.status !== "done") return { status: round.status, result: null };
   const [{ data: entry }, { data: rows }] = await Promise.all([
-    supabaseAdmin.from("entries").select("points, score").eq("round_id", round.id).eq("player_id", playerId).maybeSingle(),
+    supabaseAdmin.from("entries").select("points, score, wallet, salt, commit_sig, commit_hash, verified").eq("round_id", round.id).eq("player_id", playerId).maybeSingle(),
     supabaseAdmin.from("round_prices").select("t_index, price").eq("round_id", round.id).order("t_index"),
   ]);
   const points = entry ? readPoints(entry.points) : null;
@@ -127,5 +173,17 @@ export async function findEntryResult(slug: string, playerId: string, roundStart
     isSol: token.address === SOL_MINT,
   });
   // The saved score is the one that counts; the breakdown explains it.
-  return { status: round.status, result: breakdown ? { ...breakdown, score: Number(entry.score) } : null };
+  // The salt is revealed only now that the round is over.
+  const commit: RevealedCommit | null =
+    entry.wallet && entry.salt && entry.commit_sig && entry.commit_hash
+      ? {
+          wallet: entry.wallet,
+          signature: entry.commit_sig,
+          verified: entry.verified === true,
+          hash: entry.commit_hash,
+          salt: entry.salt,
+          message: commitMessage({ slug, roundStart, wallet: entry.wallet, points, salt: entry.salt }),
+        }
+      : null;
+  return { status: round.status, result: breakdown ? { ...breakdown, score: Number(entry.score) } : null, commit };
 }

@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { SALT_RE, SIGNATURE_RE, WALLET_RE } from "./commit";
+
 import { guestId } from "./guest.server";
 import { findActiveEntry, findEntryResult, saveEntry } from "./entries.server";
 
@@ -11,6 +13,14 @@ const lockInInput = z.object({
   roundStart: z.number().int(),
   // 30 points, each a % change from the price at the "now" line.
   points: z.array(z.number().finite().gte(-100).lte(1000)).length(30),
+  // Optional devnet commit for wallet players (see src/lib/commit.ts).
+  commit: z
+    .object({
+      wallet: z.string().regex(WALLET_RE),
+      salt: z.string().regex(SALT_RE),
+      signature: z.string().regex(SIGNATURE_RE),
+    })
+    .optional(),
 });
 
 export const lockIn = createServerFn({ method: "POST" })

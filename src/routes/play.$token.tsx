@@ -11,12 +11,14 @@ import { ArrowLeft, Check, Eraser, Lock, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { CgAttribution } from "@/components/cg-attribution";
+import { CommitBadge, CommitProof, WalletPanel, type WalletState } from "@/components/onchain";
 import { DrawChart, type HistoryPoint, type RealPoint } from "@/components/draw-chart";
 import { DataNotice } from "@/components/site-header";
 import { TokenLogo } from "@/components/token-logo";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
 import { getRoundState } from "@/lib/round-state.functions";
+import { canonicalPoints, commitHash, memoText, newSalt } from "@/lib/commit";
 import { getActiveEntry, getEntryResult, lockIn } from "@/lib/entries.functions";
 import { boardQuery, chartQuery, priceQuery } from "@/lib/queries";
 import {
@@ -106,6 +108,9 @@ const LOCK_ERRORS = {
   already_entered: "You already locked in a call for this round.",
   unknown_token: "This token isn't on today's board any more.",
   failed: "That didn't save. Try again.",
+  commit_invalid: "Your onchain commit didn't check out, so the call wasn't saved. Try again.",
+  wallet_cancelled: "You cancelled the transaction in your wallet, so nothing was locked in.",
+  wallet_failed: "The devnet transaction didn't go through. Make sure you have devnet SOL, then try again.",
 } as const;
 
 const off = (value: number) => `${value.toFixed(2)}%`;
@@ -178,6 +183,8 @@ function Play() {
     [],
   );
   const [lockError, setLockError] = useState<string | null>(null);
+  const [wallet, setWallet] = useState<WalletState>(null);
+  const [commitStep, setCommitStep] = useState<string | null>(null);
   const observe = useServerFn(getRoundState);
 
   const entryKey = ["entry", slug];
@@ -188,8 +195,30 @@ function Play() {
   });
 
   const lock = useMutation({
-    mutationFn: (input: { roundStart: number; points: number[] }) =>
-      saveEntry({ data: { slug, ...input } }),
+    mutationFn: async (input: { roundStart: number; points: number[] }) => {
+      if (!wallet) return saveEntry({ data: { slug, ...input } });
+      // Wallet players commit a hash of the call on Solana devnet first; the salt stays secret until the round ends.
+      const points = canonicalPoints(input.points);
+      const salt = newSalt();
+      const hash = await commitHash({ slug, roundStart: input.roundStart, wallet: wallet.address, points, salt });
+      const solana = await import("@/lib/solana-wallet");
+      let signature: string;
+      try {
+        setCommitStep("Approve the transaction in your wallet…");
+        signature = await solana.sendMemo(wallet.address, memoText(hash));
+      } catch (e) {
+        const cancelled = e instanceof Error && /reject|cancel|denied/i.test(e.message);
+        return { ok: false as const, error: cancelled ? ("wallet_cancelled" as const) : ("wallet_failed" as const) };
+      } finally {
+        setCommitStep(null);
+      }
+      setCommitStep("Checking your commit on devnet…");
+      try {
+        return await saveEntry({ data: { slug, ...input, points, commit: { wallet: wallet.address, salt, signature } } });
+      } finally {
+        setCommitStep(null);
+      }
+    },
     onSuccess: (result) => {
       if (result.ok) {
         queryClient.setQueryData(entryKey, result.entry);
@@ -364,6 +393,7 @@ function Play() {
                   Price when you locked in: {formatPrice(entry.basePrice)}
                 </p>
               )}
+              {entry.commit && <CommitBadge commit={entry.commit} />}
             </div>
             <p className="font-display text-2xl font-extrabold text-primary tabular">
               <span className="text-sm font-bold text-muted-foreground">Locks in</span> {show(untilLock)}
@@ -408,7 +438,10 @@ function Play() {
       {phase === "done" && !isVoid && (
         <section aria-live="polite" aria-label="Your score" className="mt-3 rounded-2xl border-2 border-primary bg-surface px-4 py-4">
           {outcome?.result ? (
-            <ScoreCard result={outcome.result} />
+            <>
+              <ScoreCard result={outcome.result} />
+              {outcome.commit && <CommitProof commit={outcome.commit} />}
+            </>
           ) : (
             <p className="font-bold text-muted-foreground">Scoring your call…</p>
           )}
@@ -443,6 +476,11 @@ function Play() {
         </div>
       </section>
 
+      {!entry && !tooCalm && (
+        <div className="mt-4">
+          <WalletPanel wallet={wallet} onChange={setWallet} disabled={lock.isPending} />
+        </div>
+      )}
       {!entry && (
         <div className="mt-4 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-2 sm:gap-3">
           <Button
@@ -476,9 +514,14 @@ function Play() {
               lock.mutate({ roundStart: openRoundStart(Date.now()), points: snapped });
             }}
           >
-            <Lock aria-hidden="true" /> {lock.isPending ? "Locking…" : "Lock in"}
+            <Lock aria-hidden="true" /> {lock.isPending ? "Locking…" : wallet ? "Lock in onchain" : "Lock in"}
           </Button>
         </div>
+      )}
+      {commitStep && (
+        <p role="status" className="mt-3 text-sm font-semibold text-muted-foreground">
+          {commitStep}
+        </p>
       )}
       {lockError && !entry && (
         <p role="alert" className="mt-3 text-sm font-semibold text-destructive">

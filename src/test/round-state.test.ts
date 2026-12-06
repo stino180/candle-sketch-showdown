@@ -20,13 +20,18 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     from: (table: string) => {
       const list = () => ({ data: table === "rounds" ? [mocks.round] : table === "entries" ? mocks.entries : mocks.prices, error: null });
       const chain: Row = {
-        select: () => chain, eq: () => chain, is: () => chain, in: () => chain, lt: () => chain, lte: () => chain,
+        select: () => chain, eq: () => chain, is: () => chain, in: () => chain, lt: () => chain, lte: () => chain, not: () => chain,
+        delete: () => chain,
         order: () => chain, limit: () => chain,
         maybeSingle: async () => ({ data: table === "rounds" ? mocks.round : (mocks.prices[0] ?? null) }),
         single: async () => ({ data: mocks.round, error: null }),
         then: (resolve: (value: unknown) => unknown) => resolve(list()),
         upsert: (value: unknown, options: unknown) => { void mocks.upsert(table, value, options); return chain; },
-        insert: mocks.insert,
+        // insert(...).select("id").single() returns the new row's id.
+        insert: (...args: unknown[]) => {
+          void (mocks.insert as (...a: unknown[]) => unknown)(...args);
+          return { select: () => ({ single: async () => ({ data: { id: "entry-id" }, error: null }) }) };
+        },
         update: (value: unknown) => { mocks.update(table, value); return chain; },
       };
       return chain;

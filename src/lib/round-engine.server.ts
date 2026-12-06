@@ -10,10 +10,12 @@ import {
   currentRoundStart,
   fillSamples,
   isTooCalm,
+  lockTime,
   roundOutcome,
   sampleIndex,
   sigma5,
 } from "./rounds";
+import { settlePendingCommits } from "./commit.server";
 import { scoreEntry } from "./score";
 import { SOL_MINT, type BoardResult } from "./tokens";
 
@@ -188,6 +190,7 @@ export async function finalizeRound(round: OpenRound, slug: string, roundStart: 
   if (status === "done" && filled) {
     const priceAt = new Map(filled.map((p) => [p.index, p.price]));
     for (const r of rows ?? []) priceAt.set(r.t_index, Number(r.price));
+    await settlePendingCommits(round.id, lockTime(roundStart));
     await scoreRound(round.id, slug, roundStart, [...priceAt.entries()].sort((a, b) => a[0] - b[0]).map(([, price]) => price));
   }
   const end = filled?.[SAMPLE_COUNT]?.price;
