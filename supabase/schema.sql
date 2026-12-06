@@ -167,3 +167,13 @@ revoke all on function public.ensure_player(text) from public, anon, authenticat
 revoke all on function public.leaderboard(text, timestamptz) from public, anon, authenticated;
 grant execute on function public.ensure_player(text) to service_role;
 grant execute on function public.leaderboard(text, timestamptz) to service_role;
+
+-- Newer Supabase projects don't grant API roles access to tables made in the SQL editor.
+-- The server uses the service role, so grant it everything in public (now and for future tables).
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant all on all functions in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+alter default privileges in schema public grant all on functions to service_role;
