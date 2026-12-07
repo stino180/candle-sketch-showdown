@@ -42,6 +42,9 @@ async function cgFetch(path: string): Promise<unknown> {
 type Cached<T> = { value: T; fetchedAt: number };
 
 /** Reuses a stored CoinGecko answer for 30 seconds; the store is the cg_cache table. */
+/** How long a cached answer may stand in after CoinGecko fails. */
+const STALE_MAX_MS = 10 * 60_000;
+
 async function cached<T>(key: string, load: () => Promise<T>): Promise<Cached<T>> {
   const { data: row } = await supabaseAdmin
     .from("cg_cache")
@@ -62,8 +65,9 @@ async function cached<T>(key: string, load: () => Promise<T>): Promise<Cached<T>
     });
     return { value, fetchedAt };
   } catch (error) {
-    // CoinGecko is down or rate limited: an older answer beats none.
-    if (stored && !(error instanceof MissingKeyError)) return stored;
+    // CoinGecko is down or rate limited: a recent older answer beats none, but never one so old
+    // that it no longer describes the market (a stale price would misplace the chart and scores).
+    if (stored && !(error instanceof MissingKeyError) && Date.now() - stored.fetchedAt < STALE_MAX_MS) return stored;
     throw error;
   }
 }
@@ -232,7 +236,19 @@ export async function loadPrice(slug: string): Promise<PriceResult> {
   try {
     const token = await findToken(slug);
     if (!token) return { price: null, fetchedAt: null, error: "unavailable" };
-    const { value, fetchedAt } = await cached(`price:${token.address}`, async () => {
+    // Price from the same trusted pool the chart uses, so the live price, the chart and round
+    // scoring agree. (CoinGecko's general token price for SOL is skewed by meme pools quoted in SOL.)
+    const pool = await findPool(slug);
+    const { value, fetchedAt } = await cached(`price-v2:${token.address}`, async () => {
+      if (pool) {
+        const json = asRecord(await cgFetch(`/onchain/networks/${NETWORK}/pools/${pool}`));
+        const data = asRecord(json["data"]);
+        const attrs = asRecord(data["attributes"]);
+        const baseId = asRecord(asRecord(asRecord(data["relationships"])["base_token"])["data"])["id"];
+        const isBase = typeof baseId === "string" && baseId.endsWith(token.address);
+        const price = asNumber(attrs[isBase ? "base_token_price_usd" : "quote_token_price_usd"]);
+        if (price !== null) return price;
+      }
       const json = asRecord(
         await cgFetch(`/onchain/simple/networks/${NETWORK}/token_price/${token.address}`),
       );
