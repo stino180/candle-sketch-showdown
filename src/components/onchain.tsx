@@ -21,14 +21,9 @@ export function WalletPanel({
   onChange: (wallet: WalletState) => void;
   disabled?: boolean;
 }) {
-  const [installed, setInstalled] = useState<string[] | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-
-  useEffect(() => {
-    import("@/lib/solana-wallet").then((m) => setInstalled(m.installedWallets()));
-  }, []);
 
   useEffect(() => {
     if (!wallet) return setBalance(null);
@@ -47,6 +42,12 @@ export function WalletPanel({
     setBusy(`Connecting ${name}…`);
     try {
       const m = await import("@/lib/solana-wallet");
+      // Wallet extensions inject themselves after the page loads, so look for them on click.
+      if (!m.installedWallets().includes(name)) {
+        setNote(`${name} isn't installed in this browser. Install it, refresh this page, then connect.`);
+        window.open(m.INSTALL_URL[name], "_blank", "noopener");
+        return;
+      }
       onChange({ name, address: await m.connectWallet(name) });
     } catch {
       setNote("Connection was cancelled.");
@@ -78,28 +79,17 @@ export function WalletPanel({
           Solana devnet before the round starts.
         </p>
         <div className="flex flex-wrap gap-2">
-          {installed === null ? null : installed.length === 0 ? (
-            <a
-              className="text-sm font-bold text-primary underline underline-offset-4"
-              href="https://phantom.com/download"
-              target="_blank"
-              rel="noreferrer"
+          {(["Phantom", "Solflare"] as const).map((name) => (
+            <Button
+              key={name}
+              variant="outline"
+              className="rounded-full border-2 font-bold"
+              disabled={disabled || busy !== null}
+              onClick={() => connect(name)}
             >
-              Get Phantom
-            </a>
-          ) : (
-            installed.map((name) => (
-              <Button
-                key={name}
-                variant="outline"
-                className="rounded-full border-2 font-bold"
-                disabled={disabled || busy !== null}
-                onClick={() => connect(name as "Phantom" | "Solflare")}
-              >
-                <Wallet aria-hidden="true" /> {name}
-              </Button>
-            ))
-          )}
+              <Wallet aria-hidden="true" /> {name}
+            </Button>
+          ))}
         </div>
         {(busy || note) && <p className="w-full text-xs text-muted-foreground">{busy ?? note}</p>}
       </div>
