@@ -45,7 +45,7 @@ function Leaderboard() {
 
   return (
     <main className="mx-auto max-w-2xl px-4 pb-16 pt-8">
-      <h1 className="text-4xl font-extrabold sm:text-5xl">Leaderboard</h1>
+      <h1 className="text-4xl font-bold sm:text-5xl">Leaderboard</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         Ranked by total score. Rounds that were voided don't count.
       </p>
@@ -59,11 +59,11 @@ function Leaderboard() {
           navigate({ to: ".", search: value === "all" ? { tab: "all" } : {}, replace: true })
         }
       >
-        <TabsList className="h-11 w-full rounded-full p-1">
-          <TabsTrigger value="today" className="flex-1 rounded-full py-2 font-bold">
+        <TabsList className="h-11 w-full rounded-md p-1">
+          <TabsTrigger value="today" className="flex-1 rounded-md py-2 font-bold">
             Today
           </TabsTrigger>
-          <TabsTrigger value="all" className="flex-1 rounded-full py-2 font-bold">
+          <TabsTrigger value="all" className="flex-1 rounded-md py-2 font-bold">
             All time
           </TabsTrigger>
         </TabsList>
@@ -115,20 +115,20 @@ function NameCard() {
   return (
     <section
       aria-label="Your name"
-      className="mt-5 rounded-2xl border-2 border-border bg-card px-4 py-3"
+      className="mt-5 rounded-lg border border-border bg-card px-4 py-3"
     >
       {!editing ? (
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">You're playing as</p>
-            <p className="truncate font-display text-xl font-extrabold" data-testid="my-name">
+            <p className="truncate text-xl font-bold" data-testid="my-name">
               {me ? me.name : "…"}
             </p>
           </div>
           {me?.canRename && (
             <Button
               variant="secondary"
-              className="shrink-0 rounded-full font-bold"
+              className="shrink-0 rounded-md font-bold"
               onClick={() => {
                 setDraft(me.name);
                 setError(null);
@@ -157,15 +157,15 @@ function NameCard() {
                 setDraft(event.target.value);
                 setError(null);
               }}
-              className="h-11 rounded-full px-4"
+              className="h-11 rounded-md px-4"
             />
-            <Button type="submit" disabled={save.isPending} className="h-11 rounded-full font-bold">
+            <Button type="submit" disabled={save.isPending} className="h-11 rounded-md font-bold">
               Save
             </Button>
             <Button
               type="button"
               variant="ghost"
-              className="h-11 rounded-full"
+              className="h-11 rounded-md"
               onClick={() => setEditing(false)}
             >
               Cancel
@@ -201,7 +201,7 @@ function Board({ period }: { period: Period }) {
     return (
       <div className="mt-4 space-y-2" aria-busy="true" aria-label="Loading leaderboard">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-[68px] animate-pulse rounded-2xl bg-card" />
+          <div key={i} className="h-[68px] animate-pulse rounded-lg bg-card" />
         ))}
       </div>
     );
@@ -217,7 +217,7 @@ function Board({ period }: { period: Period }) {
         <p className="mt-3 text-xs text-muted-foreground">Today resets at 00:00 UTC.</p>
       )}
       {top.length === 0 ? (
-        <p className="mt-6 rounded-2xl border-2 border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+        <p className="mt-6 rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
           {period === "today" ? "No scored rounds yet today." : "No scored rounds yet."} Be the first on the board.
         </p>
       ) : (
@@ -256,14 +256,14 @@ function BoardItem({ row }: { row: BoardRow }) {
     <li
       aria-current={row.isMe ? "true" : undefined}
       className={cn(
-        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border-2 border-border bg-card px-4 py-3",
+        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border bg-card px-4 py-3",
         first && "border-primary",
         row.isMe && "border-player bg-player/10",
       )}
     >
       <span
         className={cn(
-          "flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full bg-muted px-2 font-display text-lg font-extrabold tabular",
+          "flex h-9 min-w-9 shrink-0 items-center justify-center rounded-md bg-muted px-2 text-lg font-bold figure",
           first && "bg-primary text-primary-foreground",
         )}
       >
@@ -274,17 +274,17 @@ function BoardItem({ row }: { row: BoardRow }) {
         <p className="flex items-center gap-2 font-bold">
           <span className="truncate">{row.name}</span>
           {row.isMe && (
-            <span className="shrink-0 rounded-full bg-player px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-background">
+            <span className="shrink-0 rounded-md bg-player px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-background">
               You
             </span>
           )}
         </p>
-        <p className="text-xs text-muted-foreground tabular">
+        <p className="text-xs text-muted-foreground figure">
           {row.rounds} {row.rounds === 1 ? "round" : "rounds"} · avg {row.average.toLocaleString("en-US", { maximumFractionDigits: 1 })} · best{" "}
           {row.best.toLocaleString("en-US")}
         </p>
       </div>
-      <p className="shrink-0 text-right font-display text-xl font-extrabold tabular">
+      <p className="shrink-0 text-right text-xl font-bold figure">
         {row.total.toLocaleString("en-US")}
         <span className="block font-sans text-[11px] font-medium text-muted-foreground">total</span>
       </p>

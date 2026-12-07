@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
-import { ArrowRight, Timer } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { CgAttribution } from "@/components/cg-attribution";
@@ -42,9 +42,9 @@ function BoardError({ reset }: ErrorComponentProps) {
   const router = useRouter();
   return (
     <div className="mx-auto max-w-md px-4 py-16 text-center">
-      <h1 className="text-2xl font-extrabold">The board didn't load</h1>
+      <h1 className="text-2xl font-bold">The board didn't load</h1>
       <Button
-        className="mt-4 rounded-full bg-primary px-5 py-2 font-bold text-primary-foreground"
+        className="mt-4 rounded-md bg-primary px-5 py-2 font-bold text-primary-foreground"
         onClick={() => {
           router.invalidate();
           reset();
@@ -62,102 +62,91 @@ function Index() {
   const countdown = now === null ? "–:––" : formatCountdown(nextRoundStart(now) - now);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-16 pt-8">
-      <section className="mb-8">
-        <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary">
-          <Timer className="size-3.5" aria-hidden="true" />
-          Next round in <span className="tabular">{countdown}</span>
+    <main className="mx-auto max-w-4xl px-4 pb-20 pt-10 sm:pt-14">
+      <section className="mb-8 max-w-2xl">
+        <h1 className="text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">Draw the next five minutes.</h1>
+        <p className="mt-4 text-base text-muted-foreground sm:text-lg">
+          Pick a token, sketch where its price is heading, and lock it in. Then watch the real price chase your
+          line.
         </p>
-        <h1 className="text-5xl font-extrabold leading-[0.95] sm:text-7xl">
-          Draw the next <span className="text-primary">5 minutes.</span>
-        </h1>
-        <p className="mt-4 max-w-xl text-base text-muted-foreground sm:text-lg">
-          Pick a token, sketch where its price is heading, and lock it in. Then watch the real
-          price chase your line.
+        <p className="mt-4 text-sm text-muted-foreground">
+          Next round starts in <span className="figure font-semibold text-foreground">{countdown}</span>. A new one
+          every 5 minutes.
         </p>
       </section>
 
       <DataNotice error={board.error} />
 
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {board.tokens.map((token) => (
-          <li key={token.slug}>
-            <TokenCard token={token} countdown={countdown} />
-          </li>
-        ))}
-      </ul>
+      <div className="mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-pop">
+        <div
+          aria-hidden="true"
+          className="hidden grid-cols-[minmax(0,1fr)_9rem_6rem_7rem] gap-4 border-b border-border bg-surface px-5 py-2 text-xs font-medium text-muted-foreground sm:grid"
+        >
+          <span>Token</span>
+          <span className="text-right">Price</span>
+          <span className="text-right">1h</span>
+          <span />
+        </div>
+        <ul className="divide-y divide-border">
+          {board.tokens.map((token) => (
+            <li key={token.slug}>
+              <TokenRow token={token} />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <CgAttribution className="mt-2" />
     </main>
   );
 }
 
-function TokenCard({ token, countdown }: { token: BoardToken; countdown: string }) {
+function TokenRow({ token }: { token: BoardToken }) {
   const up = (token.change1h ?? 0) >= 0;
   return (
     <article
       className={cn(
-        "group relative flex h-full flex-col gap-4 rounded-3xl border-2 border-border bg-card p-5 shadow-pop transition-transform hover:-translate-y-1",
-        token.longTail && "border-player/70",
-        token.tooCalm && "opacity-50 grayscale hover:translate-y-0",
+        "group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-surface sm:grid-cols-[minmax(0,1fr)_9rem_6rem_7rem]",
+        token.tooCalm && "text-muted-foreground",
       )}
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
-        <TokenLogo logo={token.logo} symbol={token.symbol} />
+      <div className="flex min-w-0 items-center gap-3">
+        <TokenLogo logo={token.logo} symbol={token.symbol} {...(token.tooCalm ? { className: "grayscale" } : {})} />
         <div className="min-w-0">
-          <h2 className="truncate text-2xl font-extrabold leading-none">
+          <h2 className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold leading-tight">
             <Link
               to="/play/$token"
               params={{ token: token.slug }}
-              className="outline-hidden after:absolute after:inset-0 after:rounded-3xl focus-visible:after:ring-3 focus-visible:after:ring-ring"
+              className="outline-hidden after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
             >
               {token.symbol}
             </Link>
+            {token.longTail && <span className="text-xs font-semibold text-player">Long tail of the day</span>}
           </h2>
-          <p className="mt-1 truncate text-sm text-muted-foreground">{token.name}</p>
+          <p className="truncate text-sm text-muted-foreground">{token.name}</p>
         </div>
-        {token.longTail && (
-          <span className="shrink-0 rounded-full bg-player px-2.5 py-1 text-[10px] font-extrabold uppercase leading-tight tracking-wide text-primary-foreground">
-            Long tail
-            <br />
-            of the day
+      </div>
+
+      <p className="figure text-right text-base font-medium sm:text-lg">{formatPrice(token.price)}</p>
+
+      <p
+        className={cn(
+          "figure col-start-2 text-right text-sm sm:col-start-auto",
+          token.change1h === null ? "text-muted-foreground" : up ? "text-up" : "text-down",
+        )}
+      >
+        {formatPct(token.change1h)}
+        <span className="sr-only"> in the last hour</span>
+      </p>
+
+      <p className="col-span-2 text-right text-sm sm:col-span-1">
+        {token.tooCalm ? (
+          <span className="text-muted-foreground">Too calm to call</span>
+        ) : (
+          <span className="inline-flex items-center gap-1 font-semibold text-primary group-hover:underline">
+            Call it <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </span>
         )}
-      </div>
-
-      <div>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-          <p className="font-display text-3xl font-extrabold tabular">
-            {formatPrice(token.price)}
-          </p>
-          <p
-            className={cn(
-              "shrink-0 rounded-full px-2 py-0.5 text-sm font-bold tabular",
-              token.change1h === null
-                ? "bg-muted text-muted-foreground"
-                : up
-                  ? "bg-up/15 text-up"
-                  : "bg-down/15 text-down",
-            )}
-          >
-            {formatPct(token.change1h)} <span className="font-medium opacity-80">1h</span>
-          </p>
-        </div>
-        <CgAttribution className="mt-1" />
-      </div>
-
-      <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
-        {token.tooCalm ? (
-          <p className="text-sm font-bold text-muted-foreground">Too calm to call right now</p>
-        ) : (
-          <>
-            <p className="text-sm text-muted-foreground">
-              Next round in <span className="font-bold text-foreground tabular">{countdown}</span>
-            </p>
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-sm font-extrabold text-primary-foreground">
-              Call it <ArrowRight className="size-4" aria-hidden="true" />
-            </span>
-          </>
-        )}
-      </div>
+      </p>
     </article>
   );
 }

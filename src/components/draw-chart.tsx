@@ -305,7 +305,7 @@ export function DrawChart({
                 x={PAD.left - 6}
                 y={y(value) + 4}
                 textAnchor="end"
-                className="fill-muted-foreground text-[10px] tabular"
+                className="fill-muted-foreground text-[10px] figure"
               >
                 {value > 0 ? "+" : ""}
                 {value.toFixed(digits)}%

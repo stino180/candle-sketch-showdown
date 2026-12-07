@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 export function CgAttribution({ className }: { className?: string }) {
   return (
-    <p className={cn("text-[11px] text-muted-foreground", className)}>
+    <p className={cn("text-xs text-muted-foreground", className)}>
       Data by{" "}
       <a
         href="https://www.coingecko.com"

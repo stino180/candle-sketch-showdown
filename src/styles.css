@@ -75,52 +75,56 @@
   --color-up: var(--up);
   --color-down: var(--down);
   --color-surface: var(--surface);
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 
 :root {
-  /* Call It is dark only: electric lime on deep indigo, hot pink for the player's line. */
-  color-scheme: dark;
-  --radius: 1.25rem;
-  --background: oklch(0.155 0.035 285);
-  --foreground: oklch(0.97 0.012 105);
-  --surface: oklch(0.19 0.04 285);
-  --card: oklch(0.215 0.045 285);
-  --card-foreground: oklch(0.97 0.012 105);
-  --popover: oklch(0.215 0.045 285);
-  --popover-foreground: oklch(0.97 0.012 105);
-  --primary: oklch(0.9 0.21 125);
-  --primary-foreground: oklch(0.2 0.06 285);
-  --secondary: oklch(0.28 0.05 285);
-  --secondary-foreground: oklch(0.97 0.012 105);
-  --muted: oklch(0.26 0.04 285);
-  --muted-foreground: oklch(0.74 0.035 285);
-  --accent: oklch(0.3 0.06 285);
-  --accent-foreground: oklch(0.97 0.012 105);
-  --destructive: oklch(0.68 0.23 22);
-  --destructive-foreground: oklch(0.98 0.01 100);
-  --border: oklch(0.33 0.05 285);
-  --input: oklch(0.33 0.05 285);
-  --ring: oklch(0.9 0.21 125);
-  --player: oklch(0.72 0.25 355);
-  --real: oklch(0.86 0.14 200);
-  --up: oklch(0.87 0.2 148);
-  --down: oklch(0.7 0.22 22);
-  --chart-1: oklch(0.9 0.21 125);
-  --chart-2: oklch(0.72 0.25 355);
-  --chart-3: oklch(0.86 0.14 200);
-  --chart-4: oklch(0.82 0.17 80);
-  --chart-5: oklch(0.65 0.22 300);
-  --sidebar: oklch(0.19 0.04 285);
-  --sidebar-foreground: oklch(0.97 0.012 105);
-  --sidebar-primary: oklch(0.9 0.21 125);
-  --sidebar-primary-foreground: oklch(0.2 0.06 285);
-  --sidebar-accent: oklch(0.3 0.06 285);
-  --sidebar-accent-foreground: oklch(0.97 0.012 105);
-  --sidebar-border: oklch(0.33 0.05 285);
-  --sidebar-ring: oklch(0.9 0.21 125);
-  --shadow-pop: 0 6px 0 0 oklch(0.1 0.03 285);
+  /* Call It is drawn on graph paper: warm paper, blue-black ink for prices, red pencil for your call. */
+  color-scheme: light;
+  --radius: 0.375rem;
+  --background: oklch(0.973 0.012 85);
+  --foreground: oklch(0.24 0.03 262);
+  --surface: oklch(0.955 0.014 85);
+  --card: oklch(0.99 0.006 85);
+  --card-foreground: oklch(0.24 0.03 262);
+  --popover: oklch(0.99 0.006 85);
+  --popover-foreground: oklch(0.24 0.03 262);
+  --primary: oklch(0.32 0.075 262);
+  --primary-foreground: oklch(0.98 0.008 85);
+  --secondary: oklch(0.93 0.016 85);
+  --secondary-foreground: oklch(0.24 0.03 262);
+  --muted: oklch(0.93 0.016 85);
+  --muted-foreground: oklch(0.46 0.025 262);
+  --accent: oklch(0.92 0.02 85);
+  --accent-foreground: oklch(0.24 0.03 262);
+  --destructive: oklch(0.53 0.19 27);
+  --destructive-foreground: oklch(0.98 0.008 85);
+  --border: oklch(0.86 0.018 85);
+  --input: oklch(0.8 0.02 85);
+  --ring: oklch(0.5 0.14 255);
+  --grid: oklch(0.86 0.035 230 / 0.45);
+  --grid-major: oklch(0.8 0.05 230 / 0.45);
+  --player: oklch(0.56 0.2 27);
+  --real: oklch(0.47 0.15 255);
+  --up: oklch(0.48 0.12 152);
+  --down: oklch(0.53 0.19 27);
+  --chart-1: oklch(0.32 0.075 262);
+  --chart-2: oklch(0.56 0.2 27);
+  --chart-3: oklch(0.47 0.15 255);
+  --chart-4: oklch(0.62 0.13 75);
+  --chart-5: oklch(0.5 0.12 300);
+  --sidebar: oklch(0.955 0.014 85);
+  --sidebar-foreground: oklch(0.24 0.03 262);
+  --sidebar-primary: oklch(0.32 0.075 262);
+  --sidebar-primary-foreground: oklch(0.98 0.008 85);
+  --sidebar-accent: oklch(0.92 0.02 85);
+  --sidebar-accent-foreground: oklch(0.24 0.03 262);
+  --sidebar-border: oklch(0.86 0.018 85);
+  --sidebar-ring: oklch(0.5 0.14 255);
+  /* A sheet resting on a desk: small offset, soft blur. */
+  --shadow-pop: 0 1px 2px oklch(0.3 0.03 262 / 0.08), 0 6px 16px -6px oklch(0.3 0.03 262 / 0.14);
 }
 
 @layer base {
@@ -132,17 +136,39 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    /* Graph paper: a fine 8px rule and a heavier one every 40px. */
     background-image:
-      radial-gradient(60rem 30rem at 110% -10%, color-mix(in oklab, var(--player) 16%, transparent), transparent 60%),
-      radial-gradient(50rem 28rem at -10% 0%, color-mix(in oklab, var(--primary) 10%, transparent), transparent 60%);
-    background-repeat: no-repeat;
+      linear-gradient(var(--grid-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
+    background-attachment: fixed;
   }
 
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: 0;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--player) 22%, transparent);
+    color: var(--foreground);
+  }
+
+  :focus-visible {
+    outline-color: var(--ring);
+  }
+
+  a {
+    text-underline-offset: 0.2em;
   }
 }
 
@@ -152,6 +178,13 @@
 
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Prices, percentages and countdowns: measured numbers, set in the mono. */
+@utility figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
 @keyframes live-pulse {

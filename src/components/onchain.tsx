@@ -73,7 +73,7 @@ export function WalletPanel({
 
   if (!wallet) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-border px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border px-4 py-3">
         <p className="text-sm text-muted-foreground">
           <span className="font-bold text-foreground">Playing as guest.</span> Connect a wallet to prove your call on
           Solana devnet before the round starts.
@@ -83,7 +83,7 @@ export function WalletPanel({
             <Button
               key={name}
               variant="outline"
-              className="rounded-full border-2 font-bold"
+              className="rounded-md border font-bold"
               disabled={disabled || busy !== null}
               onClick={() => connect(name)}
             >
@@ -97,10 +97,10 @@ export function WalletPanel({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-border px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
       <div className="text-sm">
         <p className="font-bold">
-          {wallet.name} · <span className="tabular">{shortAddress(wallet.address)}</span>
+          {wallet.name} · <span className="figure">{shortAddress(wallet.address)}</span>
         </p>
         <p className="text-xs text-muted-foreground">
           Devnet balance: {balance === null ? "…" : `${balance.toFixed(3)} SOL`} · Locking in sends one devnet
@@ -109,13 +109,13 @@ export function WalletPanel({
       </div>
       <div className="flex flex-wrap gap-2">
         {balance !== null && balance < LOW_BALANCE && (
-          <Button className="rounded-full font-bold" disabled={busy !== null} onClick={airdrop}>
+          <Button className="rounded-md font-bold" disabled={busy !== null} onClick={airdrop}>
             Get devnet SOL
           </Button>
         )}
         <Button
           variant="ghost"
-          className="rounded-full font-bold"
+          className="rounded-md font-bold"
           disabled={disabled || busy !== null}
           onClick={async () => {
             const m = await import("@/lib/solana-wallet");
@@ -150,7 +150,7 @@ export function CommitBadge({ commit }: { commit: CommitInfo }) {
 /** After the round: the revealed salt and message, so anyone can check the onchain commit. */
 export function CommitProof({ commit }: { commit: RevealedCommit }) {
   return (
-    <details className="mt-3 rounded-xl border-2 border-border px-3 py-2 text-sm">
+    <details className="mt-3 rounded-xl border border-border px-3 py-2 text-sm">
       <summary className="flex cursor-pointer items-center gap-2 font-bold">
         <ShieldCheck className={commit.verified ? "size-4 text-primary" : "size-4 text-muted-foreground"} aria-hidden="true" />
         {commit.verified ? "Verified onchain: called before lock-in" : "Onchain commit not verified"}
