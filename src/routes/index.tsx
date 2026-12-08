@@ -8,7 +8,7 @@ import { DataNotice } from "@/components/site-header";
 import { TokenLogo } from "@/components/token-logo";
 import { useNow } from "@/hooks/use-now";
 import { boardQuery } from "@/lib/queries";
-import { formatCountdown, nextRoundStart } from "@/lib/rounds";
+import { formatCountdown, LOCK_MARGIN_MS, lockTime, openRoundStart } from "@/lib/rounds";
 import { formatPct, formatPrice, type BoardToken } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 
@@ -59,7 +59,11 @@ function BoardError({ reset }: ErrorComponentProps) {
 function Index() {
   const { data: board } = useSuspenseQuery(boardQuery);
   const now = useNow();
-  const countdown = now === null ? "–:––" : formatCountdown(nextRoundStart(now) - now);
+  // Count down to the last moment a guest can still join the next round.
+  const countdown =
+    now === null
+      ? "–:––"
+      : formatCountdown(lockTime(openRoundStart(now, LOCK_MARGIN_MS.guest)) - LOCK_MARGIN_MS.guest - now);
 
   return (
     <main className="mx-auto max-w-4xl px-4 pb-20 pt-10 sm:pt-14">
@@ -70,8 +74,8 @@ function Index() {
           line.
         </p>
         <p className="mt-4 text-sm text-muted-foreground">
-          Next round starts in <span className="figure font-semibold text-foreground">{countdown}</span>. A new one
-          every 5 minutes.
+          Calls for the next round close in <span className="figure font-semibold text-foreground">{countdown}</span>.
+          A new round starts every 5 minutes.
         </p>
       </section>
 

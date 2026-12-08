@@ -26,6 +26,7 @@ import {
   ROUND_MS,
   closesBefore,
   formatCountdown,
+  LOCK_MARGIN_MS,
   lockTime,
   openRoundStart,
   roundPhase,
@@ -311,9 +312,11 @@ function Play() {
     entry ? peak(drawn) : 0,
   );
 
-  const target = entry?.roundStart ?? (now === null ? null : openRoundStart(now));
+  const margin = wallet ? LOCK_MARGIN_MS.wallet : LOCK_MARGIN_MS.guest;
+  const target = entry?.roundStart ?? (now === null ? null : openRoundStart(now, margin));
   const untilStart = target === null || now === null ? null : target - now;
-  const untilLock = target === null || now === null ? null : lockTime(target) - now;
+  // Count down to when this page stops offering the round (lock time minus the margin).
+  const untilLock = target === null || now === null ? null : (entry ? lockTime(target) : lockTime(target) - margin) - now;
   const tooCalm = token.tooCalm && !entry;
   const isVoid = roundState?.status === "void";
   const untilEnd = target === null || now === null ? null : target + ROUND_MS - now;
@@ -513,7 +516,7 @@ function Play() {
             disabled={!snapped || !latestPrice || now === null || tooCalm || lock.isPending}
             onClick={() => {
               if (!snapped) return;
-              lock.mutate({ roundStart: openRoundStart(Date.now()), points: snapped });
+              lock.mutate({ roundStart: openRoundStart(Date.now(), margin), points: snapped });
             }}
           >
             <Lock aria-hidden="true" /> {lock.isPending ? "Locking…" : wallet ? "Lock in onchain" : "Lock in"}

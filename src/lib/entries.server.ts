@@ -58,9 +58,9 @@ export async function saveEntry(input: {
     return { ok: false, error: "failed" };
   }
 
+  // The call is judged by when it arrived (checked above), not by how long the price lookup took.
   const price = await loadPrice(input.slug);
   const anchorAt = Date.now();
-  if (anchorAt >= lockTime(input.roundStart)) return { ok: false, error: "locked" };
   const points = canonicalPoints(input.points);
   const hash = input.commit
     ? await commitHash({ slug: input.slug, roundStart: input.roundStart, wallet: input.commit.wallet, points, salt: input.commit.salt })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  LOCK_MARGIN_MS,
   ROUND_MS,
   canLockIn,
   closesBefore,
@@ -31,9 +32,24 @@ describe("lock window", () => {
     expect(canLockIn(start + ROUND_MS, start - 30_000)).toBe(true);
   });
 
-  it("rejects rounds further ahead and times off the 5-minute marks", () => {
-    expect(canLockIn(start + ROUND_MS, start - 120_000)).toBe(false);
+  it("accepts the round after the nearest one (where a page that rolled over early sends calls)", () => {
+    expect(canLockIn(start + ROUND_MS, start - 120_000)).toBe(true);
+  });
+
+  it("rejects rounds two ahead and times off the 5-minute marks", () => {
+    expect(canLockIn(start + 2 * ROUND_MS, start - 120_000)).toBe(false);
     expect(canLockIn(start + 1000, start - 120_000)).toBe(false);
+  });
+
+  it("rolls the page over to the following round a margin before lock-in closes", () => {
+    const lock = start - 60_000;
+    expect(openRoundStart(lock - LOCK_MARGIN_MS.guest - 1, LOCK_MARGIN_MS.guest)).toBe(start);
+    expect(openRoundStart(lock - LOCK_MARGIN_MS.guest, LOCK_MARGIN_MS.guest)).toBe(start + ROUND_MS);
+    // A wallet call needs longer, so its page moves on earlier.
+    expect(openRoundStart(lock - 30_000, LOCK_MARGIN_MS.wallet)).toBe(start + ROUND_MS);
+    expect(openRoundStart(lock - 30_000, LOCK_MARGIN_MS.guest)).toBe(start);
+    // Whatever the page picks, the server accepts it.
+    expect(canLockIn(openRoundStart(lock - 30_000, LOCK_MARGIN_MS.wallet), lock - 29_000)).toBe(true);
   });
 
   it("goes open, locked, live, done", () => {

@@ -30,15 +30,27 @@ export function lockTime(roundStart: number): number {
   return roundStart - LOCK_LEAD_MS;
 }
 
-/** Start time of the nearest round that still accepts calls. */
-export function openRoundStart(now: number): number {
+/**
+ * How long before lock-in closes the page already moves on to the following round, so nobody is
+ * offered a window they cannot make: a guest's call travels in a few seconds, a wallet call also
+ * waits for the player to approve and for devnet to confirm.
+ */
+export const LOCK_MARGIN_MS = { guest: 20 * 1000, wallet: 45 * 1000 } as const;
+
+/** Start time of the nearest round that still accepts calls, closing `marginMs` early. */
+export function openRoundStart(now: number, marginMs = 0): number {
   const next = nextRoundStart(now);
-  return now < lockTime(next) ? next : next + ROUND_MS;
+  return now < lockTime(next) - marginMs ? next : next + ROUND_MS;
 }
 
-/** A call is accepted only for the nearest round whose lock has not closed. */
+/**
+ * A call is accepted for the nearest round whose lock has not closed, or the one after it (where a
+ * page that rolled over early by its margin sends it). Both are still in the future.
+ */
 export function canLockIn(roundStart: number, now: number): boolean {
-  return isRoundStart(roundStart) && roundStart === openRoundStart(now);
+  if (!isRoundStart(roundStart)) return false;
+  const open = openRoundStart(now);
+  return roundStart === open || roundStart === open + ROUND_MS;
 }
 
 export type RoundPhase = "open" | "locked" | "live" | "done";
