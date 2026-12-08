@@ -1,42 +1,66 @@
-# Candle Sketch Showdown
+# Call It
 
-Build "Call It", a web game where players predict a crypto token's price by drawing it.
+**Draw where a Solana token goes in the next 5 minutes. Then watch the real price race your line.**
 
-Stack: React + Vite + TypeScript + Tailwind + shadcn, Supabase for backend. Dark theme, bold and playful, mobile-first.
+Live: https://stino180-candle-sketch-showdown.we93ff.workers.dev
+Track: Consumer · Long Tail hackathon (CoinGecko API × Superteam)
 
-Pages:
+![Play page](docs/screenshots/play.jpg)
 
-1. Home / Round board: cards for SOL, JUP, BONK, WIF, PUMP and one "Long tail of the day" token. Each card shows logo, price, 1h % change, and a countdown to the next 5-minute round.
+## How it plays
 
-2. Play page (/play/:token): a chart of the last 60 minutes (line chart, y-axis in % change from the latest price). To the right of a vertical "now" line is an empty 5-minute drawing area. The player draws with mouse or finger; snap the stroke to 30 evenly spaced points (one per 10 s). Buttons: Clear, Lock in. After lock-in, show "Waiting for round to start" with a countdown, then animate the real price line over the player's line as new prices arrive.
+1. Pick a token from the board (SOL, JUP, BONK, WIF, PUMP).
+2. The chart shows the last 60 minutes. To the right of the "now" line is an empty 5-minute area: draw your call with a mouse or finger.
+3. Shape it: tap the line to add a point, drag a point to move it, double-tap or hold to remove it (2 to 12 points). Undo with Ctrl/Cmd+Z.
+4. Lock in before the round starts. Rounds start every 5 minutes, on the clock.
+5. The real price is drawn over your line as the round plays. You're scored when it ends.
+6. **My rounds** lists your upcoming, live and finished calls. **Leaderboard** ranks today and all time.
 
-3. Leaderboard page with Today / All time tabs (placeholder data for now).
+### Scoring
 
-Data: all CoinGecko calls go through a Supabase Edge Function named cg-proxy that reads COINGECKO_API_KEY from Supabase secrets. Never put the key in frontend code. Use CoinGecko onchain endpoints for Solana pools: minute OHLCV for the chart and simple token price for live prices. Cache responses for 30 seconds.
+You're scored on skill, not luck: how much closer your line stayed to the real price than a flat "nothing happens" line did. Later points count more than early ones. There's a small bonus for nailing where the price ends up, but only when the rest of your line is good too. Calmer tokens pay a difficulty multiplier (1× to 3×). Rounds where CoinGecko returned too few real prices are voided, not scored.
 
-Add a small "Data by CoinGecko" attribution with a link under every chart and price.
+## How CoinGecko API is used
 
-Create Supabase tables: rounds, round_prices, entries, daily_token (columns in the spec below). Do not build scoring or wallet connection yet.
+All CoinGecko calls run on the server (`src/lib/cg.server.ts`); the key never reaches the browser. Answers are cached for 30 seconds in the `cg_cache` table (5 seconds for round sampling).
 
-[paste the Tables list from the plan here]
+| Endpoint | Used for |
+| --- | --- |
+| `/onchain/networks/solana/tokens/multi/{addresses}?include=top_pools` | Board: token prices, 24h change, and each token's most liquid pool |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/minute` | The 60-minute chart and each token's volatility (sets the chart scale and difficulty) |
+| `/onchain/networks/solana/pools/{pool}` | Live price from the token's trusted pool. Sampled every 10 seconds during a round; these samples are what scoring uses |
+| `/onchain/simple/networks/solana/token_price/{address}` | Fallback price when the pool call fails |
 
-This project was built with [Lovable](https://lovable.dev).
+A scheduled job (`/api/public/jobs/tick-rounds`, every minute) keeps sampling and closing rounds even when nobody is watching.
 
-## Build with Lovable
+## How Solana is used
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b32de7df-3582-4b11-a524-cb3862453a43).
+- Every token on the board is a Solana token, priced from its Solana DEX pool.
+- **Onchain commit-reveal (devnet).** With Phantom or Solflare connected, "Lock in onchain" writes a Memo transaction on Solana devnet before the round starts: `callit:v1:<sha256 of your call + a secret salt>`. Nobody can read your line from the chain, but it's provably made before the round. When the round ends, the server reveals the salt and checks the hash, the signer and the block time (`src/lib/commit.ts`, `src/lib/commit.server.ts`). Each verified call links to Solana Explorer.
+- Guests can play without a wallet; their calls are stored server-side only.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+## Run it locally
 
-## Development
+Requirements: [Bun](https://bun.sh) (or Node 20+), a [Supabase](https://supabase.com) project, and a CoinGecko API key.
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+```bash
+bun install
+cp .env.example .env          # fill in the values
+# In the Supabase SQL editor, run supabase/schema.sql once
+bun run dev                   # http://localhost:5173 (or the port Vite prints)
+bun run test                  # 87 unit tests: drawing, rounds, scoring, commits
 ```
+
+### Environment
+
+See `.env.example`. The committed `.env` holds only the Supabase URL and **publishable** key, which are meant to be public (browsers use them; table access is protected by row-level security). Every secret (`COINGECKO_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `LOVABLE_CRON_SECRET`) is set as a Cloudflare Worker secret and never committed.
+
+## Deploy
+
+Cloudflare Workers, built from this repo on every push: build command `bun run build`, deploy command `npx wrangler deploy`. Add the secrets above as **Secret** variables (plain-text variables are wiped on each deploy). Point a cron (cron-job.org works) at `POST /api/public/jobs/tick-rounds` every minute with `Authorization: Bearer <LOVABLE_CRON_SECRET>`.
+
+## Stack
+
+TanStack Start (React, server functions), Vite, TypeScript, Tailwind, Supabase (Postgres), @solana/web3.js, Cloudflare Workers. Charts are hand-drawn SVG.
+
+Data by [CoinGecko API](https://www.coingecko.com/en/api).
