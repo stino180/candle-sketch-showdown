@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/cg.server", () => ({
   findToken: mocks.findToken, findPool: mocks.findPool, loadPrice: mocks.loadPrice, loadChart: mocks.loadChart,
-  boardTokens: mocks.boardTokens, tokenPools: async () => ({ mint: "pool" }), loadBoard: vi.fn(),
+  boardTokens: mocks.boardTokens, tokenPools: async () => ({ mint: "pool" }), loadBoard: vi.fn(), SAMPLE_CACHE_MS: 5_000,
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {

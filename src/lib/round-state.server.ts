@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { findToken } from "./cg.server";
 import { finalizeRound, sampleRound } from "./round-engine.server";
-import { isRoundStart, ROUND_MS, SAMPLE_MS } from "./rounds";
+import { isRoundStart, ROUND_MS, SAMPLE_MS, smoothStale } from "./rounds";
 
 export type RoundState = {
   /** The round's shared baseline: the price at its start (t_index 0). */
@@ -34,6 +34,10 @@ export async function observeRound(slug: string, roundStart: number): Promise<Ro
   return {
     p0: round.p0,
     status: round.status,
-    prices: (rows ?? []).map((r) => ({ ms: r.t_index * SAMPLE_MS, price: Number(r.price) })),
+    prices: (() => {
+      const list = rows ?? [];
+      const smooth = smoothStale(list.map((r) => Number(r.price)));
+      return list.map((r, i) => ({ ms: r.t_index * SAMPLE_MS, price: smooth[i] ?? Number(r.price) }));
+    })(),
   };
 }

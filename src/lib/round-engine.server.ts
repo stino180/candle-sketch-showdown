@@ -1,10 +1,11 @@
 // Round bookkeeping shared by viewers, lock-in and the every-minute job.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { boardTokens, loadBoard, loadChart, loadPrice, tokenPools } from "./cg.server";
+import { boardTokens, loadBoard, loadChart, loadPrice, SAMPLE_CACHE_MS, tokenPools } from "./cg.server";
 import {
   ROUND_MS,
   SAMPLE_COUNT,
   SAMPLE_MS,
+  smoothStale,
   closesBefore,
   countRealPoints,
   currentRoundStart,
@@ -119,7 +120,7 @@ type OpenRound = { id: string; p0: number | null; status: string };
 export async function sampleRound(round: OpenRound, slug: string, roundStart: number, now: number): Promise<boolean> {
   const index = sampleIndex(now - roundStart);
   if (index === null) return false;
-  const latest = await loadPrice(slug);
+  const latest = await loadPrice(slug, SAMPLE_CACHE_MS);
   if (latest.price === null) return false;
   await supabaseAdmin.from("round_prices").upsert(
     {
@@ -191,7 +192,8 @@ export async function finalizeRound(round: OpenRound, slug: string, roundStart: 
     const priceAt = new Map(filled.map((p) => [p.index, p.price]));
     for (const r of rows ?? []) priceAt.set(r.t_index, Number(r.price));
     await settlePendingCommits(round.id, lockTime(roundStart));
-    await scoreRound(round.id, slug, roundStart, [...priceAt.entries()].sort((a, b) => a[0] - b[0]).map(([, price]) => price));
+    const series = [...priceAt.entries()].sort((a, b) => a[0] - b[0]).map(([, price]) => price);
+    await scoreRound(round.id, slug, roundStart, smoothStale(series));
   }
   const end = filled?.[SAMPLE_COUNT]?.price;
   await supabaseAdmin

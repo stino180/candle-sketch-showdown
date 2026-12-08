@@ -45,7 +45,7 @@ type Cached<T> = { value: T; fetchedAt: number };
 /** How long a cached answer may stand in after CoinGecko fails. */
 const STALE_MAX_MS = 10 * 60_000;
 
-async function cached<T>(key: string, load: () => Promise<T>): Promise<Cached<T>> {
+async function cached<T>(key: string, load: () => Promise<T>, maxAgeMs = CACHE_MS): Promise<Cached<T>> {
   const { data: row } = await supabaseAdmin
     .from("cg_cache")
     .select("payload, fetched_at")
@@ -54,7 +54,7 @@ async function cached<T>(key: string, load: () => Promise<T>): Promise<Cached<T>
   const stored = row
     ? { value: row.payload as unknown as T, fetchedAt: Date.parse(row.fetched_at) }
     : null;
-  if (stored && Date.now() - stored.fetchedAt < CACHE_MS) return stored;
+  if (stored && Date.now() - stored.fetchedAt < maxAgeMs) return stored;
   try {
     const value = await load();
     const fetchedAt = Date.now();
@@ -232,7 +232,10 @@ export async function loadChart(slug: string): Promise<ChartResult> {
   }
 }
 
-export async function loadPrice(slug: string): Promise<PriceResult> {
+/** Round sampling asks for a fresher answer than page views do (every 10 s vs 30 s). */
+export const SAMPLE_CACHE_MS = 5_000;
+
+export async function loadPrice(slug: string, maxAgeMs = CACHE_MS): Promise<PriceResult> {
   try {
     const token = await findToken(slug);
     if (!token) return { price: null, fetchedAt: null, error: "unavailable" };
@@ -256,7 +259,7 @@ export async function loadPrice(slug: string): Promise<PriceResult> {
       const price = asNumber(prices[token.address]);
       if (price === null) throw new Error(`No price returned for ${token.symbol}`);
       return price;
-    });
+    }, maxAgeMs);
     return { price: value, fetchedAt, error: null };
   } catch (error) {
     return { price: null, fetchedAt: null, error: errorCode(error) };

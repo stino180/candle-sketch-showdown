@@ -153,6 +153,32 @@ export function fillSamples(real: Sample[], closes: { ms: number; price: number 
   return out;
 }
 
+/**
+ * CoinGecko refreshes a pool's price every 10 s on paid plans but only every 60 s on Demo, so
+ * 10-second samples can repeat one price several times and then jump: a staircase, not a market.
+ * Within each run of repeats the price is only known to have changed somewhere before the next
+ * new value, so the run is drawn as a straight line from its first sample to that next value.
+ * A run that reaches the end of the round stays flat (nothing after it to aim for).
+ */
+export function smoothStale(prices: number[]): number[] {
+  const out = [...prices];
+  let start = 0;
+  while (start < prices.length) {
+    let end = start;
+    while (end + 1 < prices.length && prices[end + 1] === prices[start]) end++;
+    const next = end + 1;
+    if (end > start && next < prices.length) {
+      for (let i = start + 1; i <= end; i++) {
+        const from = prices[start] as number;
+        const to = prices[next] as number;
+        out[i] = from + ((to - from) * (i - start)) / (next - start);
+      }
+    }
+    start = next;
+  }
+  return out;
+}
+
 /** Counts the real samples among the 30 player points (index 0 is the baseline, not a point). */
 export function countRealPoints(indexes: number[]): number {
   return new Set(indexes.filter((i) => Number.isInteger(i) && i >= 1 && i <= SAMPLE_COUNT)).size;

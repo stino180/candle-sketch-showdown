@@ -290,13 +290,8 @@ function Play() {
     }
     history.push({ t: anchor, pct: 0 });
     if (started) {
-      const until = Math.min(clock, entry.roundStart + ROUND_MS);
-      for (const c of candles) {
-        const t = c.t + MINUTE;
-        if (c.t >= entry.roundStart && t <= until) {
-          real.push({ ms: t - entry.roundStart, pct: pct(c.close) });
-        }
-      }
+      // Only the round's own samples: they are what scoring uses, and mixing in candle closes
+      // (a second price source) made the line jump where the two disagreed.
       for (const point of roundState?.prices ?? []) real.push({ ms: point.ms, pct: pct(point.price) });
       real.sort((a, b) => a.ms - b.ms);
     }

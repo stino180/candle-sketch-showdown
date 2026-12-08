@@ -134,3 +134,17 @@ describe("sampling", () => {
     expect(roundOutcome(20)).toBe("done");
   });
 });
+
+import { smoothStale } from "@/lib/rounds";
+
+describe("smoothStale", () => {
+  it("turns a repeated price into a ramp toward the next new value", () => {
+    expect(smoothStale([10, 10, 10, 13])).toEqual([10, 11, 12, 13]);
+  });
+  it("leaves changing prices alone", () => {
+    expect(smoothStale([1, 2, 3, 2])).toEqual([1, 2, 3, 2]);
+  });
+  it("keeps a run that reaches the end flat", () => {
+    expect(smoothStale([5, 6, 6, 6])).toEqual([5, 6, 6, 6]);
+  });
+});
