@@ -5,12 +5,12 @@ export function CgAttribution({ className }: { className?: string }) {
     <p className={cn("text-xs text-muted-foreground", className)}>
       Data by{" "}
       <a
-        href="https://www.coingecko.com"
+        href="https://www.coingecko.com/en/api"
         target="_blank"
         rel="noreferrer"
         className="relative z-10 underline underline-offset-2 hover:text-foreground"
       >
-        CoinGecko
+        CoinGecko API
       </a>
     </p>
   );
