@@ -461,6 +461,7 @@ function Play() {
           locked={entry?.points ?? null}
           real={real}
           live={phase === "live"}
+          basePrice={base}
         />
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 pb-1 pt-2">
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">

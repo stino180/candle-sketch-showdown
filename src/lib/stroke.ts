@@ -182,6 +182,29 @@ export function drawRange(sigma: number | null): number {
 }
 
 /** Gridline values for a chart showing -yMax% to +yMax%: three on each side of 0%. */
+/** Decimals that show a step exactly: 0.25 -> 2, 0.5 -> 1, 2 -> 0. */
+export function stepDecimals(step: number): number {
+  for (let d = 0; d <= 8; d++) {
+    if (Math.abs(step * 10 ** d - Math.round(step * 10 ** d)) < 1e-6) return d;
+  }
+  return 8;
+}
+
+/** A grid label on the % axis: "+0.25%", "0%", "-0.5%". */
+export function formatAxisPct(value: number, step: number): string {
+  if (Math.abs(value) < 1e-9) return "0%";
+  return `${value > 0 ? "+" : ""}${value.toFixed(stepDecimals(step))}%`;
+}
+
+/** A grid label on the price axis, with just enough decimals that neighbours differ. */
+export function formatAxisPrice(price: number, priceStep: number): string {
+  const decimals = priceStep > 0 ? Math.min(10, Math.max(0, Math.ceil(-Math.log10(priceStep)))) : 2;
+  const fixed = price.toFixed(decimals);
+  const [whole = "0", frac] = fixed.split(".");
+  const grouped = Number(whole).toLocaleString("en-US");
+  return `$${frac ? `${grouped}.${frac}` : grouped}`;
+}
+
 export function gridLines(yMax: number): { step: number; values: number[] } {
   const step = niceStep(yMax / 3);
   const values: number[] = [];

@@ -211,3 +211,19 @@ describe("rounds", () => {
     expect(formatCountdown(-5)).toBe("0:00");
   });
 });
+
+import { formatAxisPct, formatAxisPrice } from "@/lib/stroke";
+
+describe("axis labels", () => {
+  it("shows only the decimals the step needs", () => {
+    expect(formatAxisPct(0.25, 0.25)).toBe("+0.25%");
+    expect(formatAxisPct(-0.5, 0.25)).toBe("-0.50%");
+    expect(formatAxisPct(0.2, 0.1)).toBe("+0.2%");
+    expect(formatAxisPct(0, 0.1)).toBe("0%");
+  });
+  it("gives prices enough decimals to tell neighbours apart", () => {
+    expect(formatAxisPrice(59.5786, 0.06)).toBe("$59.58");
+    expect(formatAxisPrice(64250.4, 64)).toBe("$64,250");
+    expect(formatAxisPrice(0.0001234, 0.0000006)).toBe("$0.0001234");
+  });
+});

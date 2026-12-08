@@ -14,6 +14,8 @@ import {
   dragHandle,
   drawSegment,
   emptyStroke,
+  formatAxisPct,
+  formatAxisPrice,
   gridLines,
   handleSeconds,
   pointFraction,
@@ -43,9 +45,13 @@ type Props = {
   /** Real prices since the round started, by milliseconds into the round. */
   real: RealPoint[];
   live: boolean;
+  /** The price at 0%; when known, the right edge labels each grid line with its price. */
+  basePrice?: number | null;
 };
 
 const PAD = { left: 46, right: 10, top: 18, bottom: 28 };
+/** Room for price labels on the right edge. */
+const PRICE_GUTTER = 62;
 /** A handle answers within this distance of its centre: a 44 px target for fingers. */
 const TOUCH_REACH = 22;
 const MOUSE_REACH = 13;
@@ -99,6 +105,7 @@ export function DrawChart({
   locked,
   real,
   live,
+  basePrice = null,
 }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -129,7 +136,8 @@ export function DrawChart({
 
   const narrow = width < 640;
   const height = narrow ? 340 : 420;
-  const plotW = Math.max(0, width - PAD.left - PAD.right);
+  const padRight = basePrice ? PRICE_GUTTER : PAD.right;
+  const plotW = Math.max(0, width - PAD.left - padRight);
   const plotH = height - PAD.top - PAD.bottom;
   const plotRight = PAD.left + plotW;
   // Time is not to scale: the 5-minute drawing area gets a big share so a finger can draw in it.
@@ -243,7 +251,7 @@ export function DrawChart({
   };
 
   const { step: gridStep, values: gridValues } = gridLines(yMax);
-  const digits = gridStep < 0.1 ? 3 : Math.abs(gridStep * 10 - Math.round(gridStep * 10)) < 1e-6 ? 1 : 2;
+  const priceStep = basePrice ? (basePrice * gridStep) / 100 : 0;
   const onHandleKey = (event: ReactKeyboardEvent<SVGCircleElement>, handle: number, value: number) => {
     const direction = event.key === "ArrowUp" ? 1 : event.key === "ArrowDown" ? -1 : 0;
     if (!line || !onStroke || direction === 0) return;
@@ -307,9 +315,18 @@ export function DrawChart({
                 textAnchor="end"
                 className="fill-muted-foreground text-[10px] figure"
               >
-                {value > 0 ? "+" : ""}
-                {value.toFixed(digits)}%
+                {formatAxisPct(value, gridStep)}
               </text>
+              {basePrice ? (
+                <text
+                  x={plotRight + 6}
+                  y={y(value) + 4}
+                  textAnchor="start"
+                  className={value === 0 ? "fill-foreground text-[10px] figure" : "fill-muted-foreground text-[10px] figure"}
+                >
+                  {formatAxisPrice(basePrice * (1 + value / 100), priceStep)}
+                </text>
+              ) : null}
             </g>
           ))}
 
