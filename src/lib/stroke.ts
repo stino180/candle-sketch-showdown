@@ -150,6 +150,79 @@ export function dragHandle(line: number[], handle: number, value: number): numbe
   return line.map((old, i) => (i > from && i < to ? curve(i) : old));
 }
 
+/** The player can shape a line with 2 to 12 vertices; the last one always sits at the round's end. */
+export const MIN_VERTICES = 2;
+export const MAX_VERTICES = 12;
+export const DEFAULT_VERTICES: readonly number[] = HANDLE_INDEXES;
+const END_INDEX = STROKE_POINTS - 1;
+
+export type Shaped = { line: number[]; vertices: number[] };
+
+/**
+ * Redraws the points strictly between indexes `from` and `to` as a monotone cubic through
+ * every vertex (and 0% at the "now" line). Points outside that span stay as they are.
+ */
+export function reshape(line: number[], vertices: number[], from: number, to: number): number[] {
+  const xs = [-1, ...vertices];
+  const ys = [0, ...vertices.map((i) => line[i] ?? 0)];
+  const curve = monotoneCubic(xs, ys);
+  return line.map((old, i) => (i > from && i < to ? curve(i) : old));
+}
+
+/** Clean, sorted vertex indexes ending at the round's end; falls back to the defaults. */
+export function normalizeVertices(vertices: readonly number[]): number[] {
+  const list = [...new Set(vertices.filter((i) => Number.isInteger(i) && i >= 0 && i < END_INDEX))]
+    .sort((a, b) => a - b)
+    .slice(0, MAX_VERTICES - 1);
+  list.push(END_INDEX);
+  return list.length >= MIN_VERTICES ? list : [...DEFAULT_VERTICES];
+}
+
+/**
+ * Moves vertex `k` to (`index`, `value`). It can slide in time only between its neighbors (the
+ * last vertex stays at the round's end); the line between those neighbors follows the curve.
+ */
+export function moveVertex(line: number[], vertices: number[], k: number, index: number, value: number): Shaped {
+  const old = vertices[k];
+  if (old === undefined) return { line: line.slice(), vertices: vertices.slice() };
+  const prev = vertices[k - 1] ?? -1;
+  const next = vertices[k + 1] ?? STROKE_POINTS;
+  const at = old === END_INDEX ? END_INDEX : Math.min(next - 1, Math.max(prev + 1, Math.round(index)));
+  const nextVertices = vertices.slice();
+  nextVertices[k] = at;
+  const placed = line.slice();
+  placed[at] = value;
+  return { line: reshape(placed, nextVertices, prev, next), vertices: nextVertices };
+}
+
+/** Adds a vertex at (`index`, `value`); null when one is already there or the limit is reached. */
+export function addVertex(line: number[], vertices: number[], index: number, value: number): Shaped | null {
+  const at = Math.round(index);
+  if (vertices.length >= MAX_VERTICES || vertices.includes(at) || at < 0 || at >= END_INDEX) return null;
+  const nextVertices = [...vertices, at].sort((a, b) => a - b);
+  const k = nextVertices.indexOf(at);
+  const placed = line.slice();
+  placed[at] = value;
+  const prev = nextVertices[k - 1] ?? -1;
+  const next = nextVertices[k + 1] ?? STROKE_POINTS;
+  return { line: reshape(placed, nextVertices, prev, next), vertices: nextVertices };
+}
+
+/** Removes vertex `k`; null for the end vertex or when only the minimum is left. */
+export function removeVertex(line: number[], vertices: number[], k: number): Shaped | null {
+  const at = vertices[k];
+  if (at === undefined || at === END_INDEX || vertices.length <= MIN_VERTICES) return null;
+  const nextVertices = vertices.filter((_, i) => i !== k);
+  const prev = vertices[k - 1] ?? -1;
+  const next = vertices[k + 1] ?? STROKE_POINTS;
+  return { line: reshape(line, nextVertices, prev, next), vertices: nextVertices };
+}
+
+/** Seconds into the round of the point at `index`. */
+export function indexSeconds(index: number): number {
+  return (index + 1) * STEP_SECONDS;
+}
+
 /** How many edits Undo can step back through. */
 export const UNDO_LIMIT = 50;
 

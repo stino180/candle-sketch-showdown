@@ -521,6 +521,11 @@ function Play() {
           </Button>
         </div>
       )}
+      {phase === "draw" && !entry && snapped && (
+        <p className="mt-2 px-2 text-xs text-muted-foreground">
+          Tap the line to add a point, drag a point to move it, double-tap or hold to remove it (2 to 12 points).
+        </p>
+      )}
       {commitStep && (
         <p role="status" className="mt-3 text-sm font-semibold text-muted-foreground">
           {commitStep}

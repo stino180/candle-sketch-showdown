@@ -227,3 +227,50 @@ describe("axis labels", () => {
     expect(formatAxisPrice(0.0001234, 0.0000006)).toBe("$0.0001234");
   });
 });
+
+import { addVertex, moveVertex, normalizeVertices, removeVertex } from "@/lib/stroke";
+
+describe("vertices", () => {
+  const flat = Array.from({ length: 30 }, () => 0);
+  const six = [4, 9, 14, 19, 24, 29];
+
+  it("adds a vertex and bends only the span between its neighbors", () => {
+    const out = addVertex(flat, six, 11, 2);
+    expect(out?.vertices).toEqual([4, 9, 11, 14, 19, 24, 29]);
+    expect(out?.line[11]).toBe(2);
+    expect(out?.line.slice(0, 10).every((v) => v === 0)).toBe(true);
+    expect(out?.line.slice(14).every((v) => v === 0)).toBe(true);
+  });
+
+  it("refuses a 13th vertex and a duplicate", () => {
+    const twelve = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 29];
+    expect(addVertex(flat, twelve, 25, 1)).toBeNull();
+    expect(addVertex(flat, six, 9, 1)).toBeNull();
+  });
+
+  it("slides a vertex in time but never past a neighbor", () => {
+    const out = moveVertex(flat, six, 1, 20, 1);
+    expect(out.vertices).toEqual([4, 13, 14, 19, 24, 29]);
+    expect(out.line[13]).toBe(1);
+  });
+
+  it("keeps the last vertex at the round's end", () => {
+    const out = moveVertex(flat, six, 5, 10, -1);
+    expect(out.vertices.at(-1)).toBe(29);
+    expect(out.line[29]).toBe(-1);
+  });
+
+  it("removes a vertex but keeps at least two and always the end", () => {
+    const bent = addVertex(flat, six, 11, 2);
+    const out = bent && removeVertex(bent.line, bent.vertices, 2);
+    expect(out?.vertices).toEqual(six);
+    expect(out?.line[11]).toBeCloseTo(0);
+    expect(removeVertex(flat, [10, 29], 0)).toBeNull();
+    expect(removeVertex(flat, six, 5)).toBeNull();
+  });
+
+  it("normalizes vertex lists", () => {
+    expect(normalizeVertices([9, 4, 4, 40])).toEqual([4, 9, 29]);
+    expect(normalizeVertices([])).toEqual(six);
+  });
+});

@@ -9,15 +9,17 @@ import {
 
 import { HISTORY_MS, ROUND_MS } from "@/lib/rounds";
 import {
-  HANDLE_INDEXES,
+  DEFAULT_VERTICES,
   STROKE_POINTS,
-  dragHandle,
+  addVertex,
   drawSegment,
   emptyStroke,
   formatAxisPct,
   formatAxisPrice,
   gridLines,
-  handleSeconds,
+  indexSeconds,
+  moveVertex,
+  removeVertex,
   pointFraction,
   pointIndexAt,
   redraw,
@@ -57,9 +59,15 @@ const TOUCH_REACH = 22;
 const MOUSE_REACH = 13;
 
 /** What the pointer is doing between press and release. */
+type Down = { px: number; py: number; time: number };
 type Gesture =
-  | { kind: "draw"; base: Stroke; patch: Stroke; last: StrokePoint }
-  | { kind: "handle"; handle: number; base: number[] };
+  | { kind: "draw"; base: Stroke; patch: Stroke; last: StrokePoint; down: Down; moved: boolean; full: number[] | null }
+  | { kind: "handle"; k: number; base: number[]; vertices: number[]; down: Down; moved: boolean; result: { line: number[]; vertices: number[] } | null };
+
+/** Movement under this many pixels still counts as a tap. */
+const TAP_SLOP = 6;
+const TAP_MS = 350;
+const LONG_PRESS_MS = 550;
 
 /** Slides the end of the real price line to each new price instead of jumping. */
 function useTweenedTip(real: RealPoint[]): RealPoint | null {
@@ -113,6 +121,11 @@ export function DrawChart({
   // The line while an edit is in progress; the parent gets it when the pointer lifts.
   const [working, setWorking] = useState<Stroke | null>(null);
   const workingRef = useRef<Stroke | null>(null);
+  // Where the line's vertices sit (point indexes, the last always at the round's end).
+  const [vertices, setVertices] = useState<number[]>(() => [...DEFAULT_VERTICES]);
+  const [workingVertices, setWorkingVertices] = useState<number[] | null>(null);
+  const longPress = useRef<number | null>(null);
+  const lastTap = useRef<{ index: number; time: number } | null>(null);
   const clipId = useId();
   const tip = useTweenedTip(real);
   const editable = onStroke !== undefined;
@@ -185,10 +198,15 @@ export function DrawChart({
         realShown.map((p) => `L${xReal(p.ms).toFixed(1)},${y(p.pct).toFixed(1)}`).join(" ")
       : "";
 
-  // Handles appear once a whole line exists.
+  // Vertices appear once a whole line exists; a cleared line starts over with the defaults.
   const line = !locked && editable && playerValues.length === STROKE_POINTS ? playerValues : null;
+  const hasLine = line !== null;
+  useEffect(() => {
+    if (!hasLine) setVertices([...DEFAULT_VERTICES]);
+  }, [hasLine]);
+  const shownVertices = workingVertices ?? vertices;
   const handles = line
-    ? HANDLE_INDEXES.map((index, handle) => ({ handle, index, value: line[index] ?? 0 }))
+    ? shownVertices.map((index, k) => ({ k, index, value: line[index] ?? 0 }))
     : [];
 
   const valueAt = (py: number) => {
@@ -203,6 +221,19 @@ export function DrawChart({
     workingRef.current = next;
     setWorking(next);
   };
+  const stopLongPress = () => {
+    if (longPress.current !== null) window.clearTimeout(longPress.current);
+    longPress.current = null;
+  };
+  const commit = (next: { line: number[]; vertices: number[] } | null) => {
+    if (!next || !onStroke) return;
+    setVertices(next.vertices);
+    onStroke(next.line);
+  };
+  const deleteVertex = (k: number) => {
+    if (!line) return;
+    commit(removeVertex(line, vertices, k));
+  };
 
   const onDown = (event: ReactPointerEvent<SVGRectElement>) => {
     const at = positionOf(event);
@@ -211,31 +242,59 @@ export function DrawChart({
     event.currentTarget.setPointerCapture(event.pointerId);
 
     const reach = event.pointerType === "mouse" ? MOUSE_REACH : TOUCH_REACH;
+    const down = { ...at, time: event.timeStamp };
     let grabbed: number | null = null;
     let nearest = reach;
     for (const h of handles) {
       const distance = Math.hypot(at.px - xPoint(h.index), at.py - y(h.value));
       if (distance <= nearest) {
         nearest = distance;
-        grabbed = h.handle;
+        grabbed = h.k;
       }
     }
     if (line && grabbed !== null) {
-      gesture.current = { kind: "handle", handle: grabbed, base: line };
+      const index = vertices[grabbed] ?? -1;
+      // A second tap on the same vertex deletes it.
+      const previous = lastTap.current;
+      lastTap.current = null;
+      if (previous && previous.index === index && down.time - previous.time < TAP_MS) {
+        gesture.current = null;
+        deleteVertex(grabbed);
+        return;
+      }
+      gesture.current = { kind: "handle", k: grabbed, base: line, vertices, down, moved: false, result: null };
       show(line);
+      // Holding still on a vertex deletes it too (the touch way).
+      const k = grabbed;
+      longPress.current = window.setTimeout(() => {
+        const current = gesture.current;
+        longPress.current = null;
+        if (current?.kind !== "handle" || current.moved) return;
+        gesture.current = null;
+        show(null);
+        setWorkingVertices(null);
+        deleteVertex(k);
+      }, LONG_PRESS_MS);
       return;
     }
     const point = { index: pointIndexAt((at.px - nowX) / drawW), value: valueAt(at.py) };
     const patch = drawSegment(emptyStroke(), null, point);
-    gesture.current = { kind: "draw", base: stroke, patch, last: point };
+    gesture.current = { kind: "draw", base: stroke, patch, last: point, down, moved: false, full: line };
     show(redraw(stroke, patch));
   };
   const onMove = (event: ReactPointerEvent<SVGRectElement>) => {
     const current = gesture.current;
     const at = positionOf(event);
     if (!onStroke || !current || !at) return;
+    if (Math.hypot(at.px - current.down.px, at.py - current.down.py) > TAP_SLOP) current.moved = true;
     if (current.kind === "handle") {
-      show(dragHandle(current.base, current.handle, valueAt(at.py)));
+      if (!current.moved) return;
+      stopLongPress();
+      const index = pointIndexAt((at.px - nowX) / drawW);
+      const next = moveVertex(current.base, current.vertices, current.k, index, valueAt(at.py));
+      current.result = next;
+      setWorkingVertices(next.vertices);
+      show(next.line);
       return;
     }
     const point = { index: pointIndexAt((at.px - nowX) / drawW), value: valueAt(at.py) };
@@ -243,21 +302,49 @@ export function DrawChart({
     current.last = point;
     show(redraw(current.base, current.patch));
   };
-  const onUp = () => {
-    const done = gesture.current && workingRef.current ? snapStroke(workingRef.current) : null;
+  const onUp = (event: ReactPointerEvent<SVGRectElement>) => {
+    const current = gesture.current;
+    stopLongPress();
     gesture.current = null;
+    if (!current || !onStroke) {
+      show(null);
+      setWorkingVertices(null);
+      return;
+    }
+    if (current.kind === "handle") {
+      show(null);
+      setWorkingVertices(null);
+      if (current.moved && current.result) commit(current.result);
+      else if (!current.moved) lastTap.current = { index: current.vertices[current.k] ?? -1, time: event.timeStamp };
+      return;
+    }
+    // A quick tap on a finished line adds a vertex there instead of drawing a dot.
+    const tapped = !current.moved && event.timeStamp - current.down.time < TAP_MS;
+    if (tapped && current.full) {
+      show(null);
+      commit(addVertex(current.full, vertices, current.last.index, current.last.value));
+      return;
+    }
+    const done = workingRef.current ? snapStroke(workingRef.current) : null;
     show(null);
-    if (done && onStroke) onStroke(done);
+    if (done) onStroke(done);
   };
 
   const { step: gridStep, values: gridValues } = gridLines(yMax);
   const priceStep = basePrice ? (basePrice * gridStep) / 100 : 0;
-  const onHandleKey = (event: ReactKeyboardEvent<SVGCircleElement>, handle: number, value: number) => {
-    const direction = event.key === "ArrowUp" ? 1 : event.key === "ArrowDown" ? -1 : 0;
-    if (!line || !onStroke || direction === 0) return;
+  const onHandleKey = (event: ReactKeyboardEvent<SVGCircleElement>, k: number, index: number, value: number) => {
+    if (!line || !onStroke) return;
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      deleteVertex(k);
+      return;
+    }
+    const up = event.key === "ArrowUp" ? 1 : event.key === "ArrowDown" ? -1 : 0;
+    const across = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (up === 0 && across === 0) return;
     event.preventDefault();
-    const moved = Math.min(yMax, Math.max(-yMax, value + (direction * gridStep) / 5));
-    onStroke(dragHandle(line, handle, moved));
+    const moved = Math.min(yMax, Math.max(-yMax, value + (up * gridStep) / 5));
+    commit(moveVertex(line, vertices, k, index + across, moved));
   };
 
   return (
@@ -423,11 +510,11 @@ export function DrawChart({
 
           {handles.map((h) => (
             <circle
-              key={h.handle}
-              data-testid={`handle-${handleSeconds(h.handle)}`}
+              key={h.k}
+              data-testid={`handle-${indexSeconds(h.index)}`}
               role="slider"
               tabIndex={0}
-              aria-label={`Your call at ${handleSeconds(h.handle)} seconds`}
+              aria-label={`Your call at ${indexSeconds(h.index)} seconds. Arrows move it; Delete removes it.`}
               aria-orientation="vertical"
               aria-valuemin={-yMax}
               aria-valuemax={yMax}
@@ -438,7 +525,7 @@ export function DrawChart({
               r={narrow ? 8 : 7}
               className="fill-background stroke-player outline-hidden focus-visible:stroke-foreground"
               strokeWidth={3}
-              onKeyDown={(event) => onHandleKey(event, h.handle, h.value)}
+              onKeyDown={(event) => onHandleKey(event, h.k, h.index, h.value)}
             />
           ))}
 
