@@ -11,7 +11,8 @@ import { ArrowLeft, Check, Eraser, Lock, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { CgAttribution } from "@/components/cg-attribution";
-import { CommitBadge, CommitProof, WalletPanel, type WalletState } from "@/components/onchain";
+import { CommitBadge, CommitProof, WalletNote } from "@/components/onchain";
+import { bumpBalance, useWallet } from "@/lib/wallet-store";
 import { DrawChart, type HistoryPoint, type RealPoint } from "@/components/draw-chart";
 import { DataNotice } from "@/components/site-header";
 import { TokenLogo } from "@/components/token-logo";
@@ -184,7 +185,7 @@ function Play() {
     [],
   );
   const [lockError, setLockError] = useState<string | null>(null);
-  const [wallet, setWallet] = useState<WalletState>(null);
+  const wallet = useWallet();
   const [commitStep, setCommitStep] = useState<string | null>(null);
   const observe = useServerFn(getRoundState);
 
@@ -207,6 +208,7 @@ function Play() {
       try {
         setCommitStep("Approve the transaction in your wallet…");
         signature = await solana.sendMemo(wallet.address, memoText(hash));
+        bumpBalance();
       } catch (e) {
         const cancelled = e instanceof Error && /reject|cancel|denied/i.test(e.message);
         return { ok: false as const, error: cancelled ? ("wallet_cancelled" as const) : ("wallet_failed" as const) };
@@ -483,7 +485,7 @@ function Play() {
 
       {!entry && !tooCalm && (
         <div className="mt-4">
-          <WalletPanel wallet={wallet} onChange={setWallet} disabled={lock.isPending} />
+          <WalletNote />
         </div>
       )}
       {!entry && (

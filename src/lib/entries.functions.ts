@@ -4,7 +4,7 @@ import { z } from "zod";
 import { SALT_RE, SIGNATURE_RE, WALLET_RE } from "./commit";
 
 import { guestId } from "./guest.server";
-import { findActiveEntry, findEntryResult, saveEntry } from "./entries.server";
+import { findActiveEntry, findEntryResult, listMyRounds, saveEntry } from "./entries.server";
 
 const slug = z.string().regex(/^[a-z0-9]{1,24}$/);
 
@@ -34,3 +34,5 @@ export const getActiveEntry = createServerFn({ method: "POST" })
 export const getEntryResult = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ slug, roundStart: z.number().int() }).parse(d))
   .handler(async ({ data }) => findEntryResult(data.slug, guestId(), data.roundStart));
+
+export const getMyRounds = createServerFn({ method: "POST" }).handler(async () => listMyRounds(guestId()));

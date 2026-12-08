@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 
+import { HeaderWallet } from "@/components/onchain";
 import { getMe } from "@/lib/players.functions";
 
 const linkClass =
@@ -16,21 +17,27 @@ export function SiteHeader() {
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
         <Link to="/" className="flex items-center gap-2">
           <img src="/favicon.svg" alt="" width={28} height={28} className="size-7" />
-          <span className="text-lg font-semibold tracking-tight">Call It</span>
+          <span className="hidden text-lg font-semibold tracking-tight sm:inline">Call It</span>
         </Link>
-        <nav className="flex items-center gap-1" aria-label="Main">
+        <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1" aria-label="Main">
           <Link to="/" activeOptions={{ exact: true }} className={linkClass}>
             Rounds
+          </Link>
+          <Link to="/me" className={linkClass}>
+            My rounds
           </Link>
           <Link to="/leaderboard" className={linkClass}>
             Leaderboard
           </Link>
+        </nav>
+        <div className="flex shrink-0 items-center gap-2">
           {me && (
-            <span className="ml-1 hidden max-w-40 truncate text-xs font-medium text-muted-foreground sm:inline-block">
+            <span className="hidden max-w-40 truncate text-xs font-medium text-muted-foreground lg:inline-block">
               {me.name}
             </span>
           )}
-        </nav>
+          <HeaderWallet />
+        </div>
       </div>
     </header>
   );

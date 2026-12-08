@@ -2,132 +2,156 @@ import { ExternalLink, ShieldCheck, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { bumpBalance, setWallet, useBalanceVersion, useWallet } from "@/lib/wallet-store";
 import { explorerTxUrl } from "@/lib/commit";
 import type { CommitInfo, RevealedCommit } from "@/lib/entries.server";
 
-export type WalletState = { name: string; address: string } | null;
+export type { WalletState } from "@/lib/wallet-store";
 
 export const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 const LOW_BALANCE = 0.001;
 
-/** Connect a wallet to commit calls on Solana devnet; playing as a guest stays one tap away. */
-export function WalletPanel({
-  wallet,
-  onChange,
-  disabled,
-}: {
-  wallet: WalletState;
-  onChange: (wallet: WalletState) => void;
-  disabled?: boolean;
-}) {
+function useDevnetBalance(address: string | null): number | null {
+  const version = useBalanceVersion();
   const [balance, setBalance] = useState<number | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-
   useEffect(() => {
-    if (!wallet) return setBalance(null);
+    if (!address) return setBalance(null);
     let live = true;
     import("@/lib/solana-wallet")
-      .then((m) => m.devnetBalance(wallet.address))
+      .then((m) => m.devnetBalance(address))
       .then((b) => live && setBalance(b))
       .catch(() => live && setBalance(null));
     return () => {
       live = false;
     };
-  }, [wallet]);
+  }, [address, version]);
+  return balance;
+}
 
-  const connect = async (name: "Phantom" | "Solflare") => {
-    setNote(null);
-    setBusy(`Connecting ${name}…`);
-    try {
-      const m = await import("@/lib/solana-wallet");
-      // Wallet extensions inject themselves after the page loads, so look for them on click.
-      if (!m.installedWallets().includes(name)) {
-        setNote(`${name} isn't installed in this browser. Install it, refresh this page, then connect.`);
-        window.open(m.INSTALL_URL[name], "_blank", "noopener");
-        return;
-      }
-      onChange({ name, address: await m.connectWallet(name) });
-    } catch {
-      setNote("Connection was cancelled.");
-    } finally {
-      setBusy(null);
-    }
-  };
+async function connect(name: "Phantom" | "Solflare"): Promise<string | null> {
+  const m = await import("@/lib/solana-wallet");
+  // Wallet extensions inject themselves after the page loads, so look for them on click.
+  if (!m.installedWallets().includes(name)) {
+    window.open(m.INSTALL_URL[name], "_blank", "noopener");
+    return `${name} isn't installed in this browser. Install it, refresh, then connect.`;
+  }
+  try {
+    setWallet({ name, address: await m.connectWallet(name) });
+    return null;
+  } catch {
+    return "Connection was cancelled.";
+  }
+}
 
-  const airdrop = async () => {
-    if (!wallet) return;
-    setNote(null);
-    setBusy("Requesting devnet SOL…");
-    try {
-      const m = await import("@/lib/solana-wallet");
-      await m.requestDevnetSol(wallet.address);
-      setBalance(await m.devnetBalance(wallet.address));
-    } catch {
-      setNote("The devnet faucet is busy. Use faucet.solana.com with your address instead.");
-    } finally {
-      setBusy(null);
-    }
-  };
+/** Header control: connect Phantom or Solflare, then show the address, devnet balance and actions. */
+export function HeaderWallet() {
+  const wallet = useWallet();
+  const balance = useDevnetBalance(wallet?.address ?? null);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   if (!wallet) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border px-4 py-3">
-        <p className="text-sm text-muted-foreground">
-          <span className="font-bold text-foreground">Playing as guest.</span> Connect a wallet to prove your call on
-          Solana devnet before the round starts.
-        </p>
-        <div className="flex flex-wrap gap-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm" className="font-medium text-muted-foreground hover:text-foreground">
+            <Wallet aria-hidden="true" /> Connect wallet
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuLabel className="font-normal text-muted-foreground">
+            Commit your calls on Solana devnet. Free test SOL, no real money.
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
           {(["Phantom", "Solflare"] as const).map((name) => (
-            <Button
-              key={name}
-              variant="outline"
-              className="rounded-md border font-bold"
-              disabled={disabled || busy !== null}
-              onClick={() => connect(name)}
-            >
+            <DropdownMenuItem key={name} onSelect={async () => setNote(await connect(name))}>
               <Wallet aria-hidden="true" /> {name}
-            </Button>
+            </DropdownMenuItem>
           ))}
-        </div>
-        {(busy || note) && <p className="w-full text-xs text-muted-foreground">{busy ?? note}</p>}
-      </div>
+          {note && <p className="px-2 py-1.5 text-xs text-muted-foreground">{note}</p>}
+        </DropdownMenuContent>
+      </DropdownMenu>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
-      <div className="text-sm">
-        <p className="font-bold">
-          {wallet.name} · <span className="figure">{shortAddress(wallet.address)}</span>
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Devnet balance: {balance === null ? "…" : `${balance.toFixed(3)} SOL`} · Locking in sends one devnet
-          transaction (free test SOL)
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {balance !== null && balance < LOW_BALANCE && (
-          <Button className="rounded-md font-bold" disabled={busy !== null} onClick={airdrop}>
-            Get devnet SOL
-          </Button>
-        )}
-        <Button
-          variant="ghost"
-          className="rounded-md font-bold"
-          disabled={disabled || busy !== null}
-          onClick={async () => {
-            const m = await import("@/lib/solana-wallet");
-            await m.disconnectWallet();
-            onChange(null);
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" className="figure">
+          {shortAddress(wallet.address)}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel className="font-normal">
+          <span className="block font-medium">{wallet.name}</span>
+          <span className="figure block text-xs text-muted-foreground">
+            Devnet balance: {balance === null ? "…" : `${balance.toFixed(3)} SOL`}
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          disabled={busy}
+          onSelect={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setNote(null);
+            try {
+              const m = await import("@/lib/solana-wallet");
+              await m.requestDevnetSol(wallet.address);
+              bumpBalance();
+            } catch {
+              setNote("The devnet faucet is busy. Use faucet.solana.com with your address instead.");
+            } finally {
+              setBusy(false);
+            }
           }}
         >
-          Play as guest
-        </Button>
-      </div>
-      {(busy || note) && <p className="w-full text-xs text-muted-foreground">{busy ?? note}</p>}
-    </div>
+          {busy ? "Requesting devnet SOL…" : "Get devnet SOL"}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={async () => {
+            const m = await import("@/lib/solana-wallet");
+            await m.disconnectWallet();
+            setWallet(null);
+          }}
+        >
+          Disconnect
+        </DropdownMenuItem>
+        {note && <p className="px-2 py-1.5 text-xs text-muted-foreground">{note}</p>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** One line above Lock in: who is calling, and a nudge when devnet SOL is needed. */
+export function WalletNote() {
+  const wallet = useWallet();
+  const balance = useDevnetBalance(wallet?.address ?? null);
+  if (!wallet) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        <span className="font-semibold text-foreground">Playing as guest.</span> Connect a wallet (top right) to prove
+        your call on Solana devnet before the round starts.
+      </p>
+    );
+  }
+  return (
+    <p className="text-sm text-muted-foreground">
+      Calling as <span className="figure font-semibold text-foreground">{shortAddress(wallet.address)}</span>. Locking
+      in sends one devnet transaction.
+      {balance !== null && balance < LOW_BALANCE && (
+        <span className="font-semibold text-player"> You need devnet SOL first: use Get devnet SOL in the wallet menu.</span>
+      )}
+    </p>
   );
 }
 

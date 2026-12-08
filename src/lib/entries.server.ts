@@ -187,3 +187,74 @@ export async function findEntryResult(slug: string, playerId: string, roundStart
       : null;
   return { status: round.status, result: breakdown ? { ...breakdown, score: Number(entry.score) } : null, commit };
 }
+
+/** One of the player's calls, for the My rounds page. */
+export type MyRound = {
+  symbol: string;
+  slug: string | null;
+  roundStart: number;
+  /** upcoming / live, or done / void once settled. */
+  status: string;
+  points: number[];
+  /** The real line in % from p0, one value per point (null until the round has prices). */
+  real: (number | null)[] | null;
+  score: number | null;
+  commit: { signature: string; verified: boolean } | null;
+};
+
+export async function listMyRounds(playerId: string): Promise<MyRound[]> {
+  const { data: entries, error } = await supabaseAdmin
+    .from("entries")
+    .select("points, score, commit_sig, verified, rounds!inner(id, token_symbol, token_address, starts_at, status)")
+    .eq("player_id", playerId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) {
+    console.error(error);
+    return [];
+  }
+  const rows = (entries ?? []).map((e) => ({ ...e, round: Array.isArray(e.rounds) ? e.rounds[0] : e.rounds }));
+  const roundIds = rows.map((r) => r.round?.id).filter((id): id is string => typeof id === "string");
+
+  // Every recorded price for those rounds, to draw the real line next to the player's.
+  const prices = new Map<string, Map<number, number>>();
+  if (roundIds.length) {
+    const { data: samples } = await supabaseAdmin
+      .from("round_prices")
+      .select("round_id, t_index, price")
+      .in("round_id", roundIds);
+    for (const s of samples ?? []) {
+      const byIndex = prices.get(s.round_id) ?? new Map<number, number>();
+      byIndex.set(s.t_index, Number(s.price));
+      prices.set(s.round_id, byIndex);
+    }
+  }
+
+  const { boardTokens } = await import("./cg.server");
+  const tokens = await boardTokens().catch(() => []);
+  return rows.flatMap((row) => {
+    const round = row.round;
+    const points = readPoints(row.points);
+    if (!round || !points) return [];
+    const byIndex = prices.get(round.id);
+    const p0 = byIndex?.get(0);
+    const real = p0
+      ? Array.from({ length: SAMPLE_COUNT }, (_, i) => {
+          const p = byIndex?.get(i + 1);
+          return p === undefined ? null : 100 * (p / p0 - 1);
+        })
+      : null;
+    return [
+      {
+        symbol: round.token_symbol,
+        slug: tokens.find((t) => t.address === round.token_address)?.slug ?? null,
+        roundStart: Date.parse(round.starts_at),
+        status: round.status,
+        points,
+        real,
+        score: row.score === null ? null : Number(row.score),
+        commit: row.commit_sig ? { signature: row.commit_sig, verified: row.verified === true } : null,
+      },
+    ];
+  });
+}
