@@ -7,7 +7,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Check, Eraser, Lock, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, Eraser, Lock, ShieldCheck, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { CgAttribution } from "@/components/cg-attribution";
@@ -20,7 +20,8 @@ import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
 import { getRoundState } from "@/lib/round-state.functions";
 import { canonicalPoints, commitHash, memoText, newSalt } from "@/lib/commit";
-import { getActiveEntry, getEntryResult, lockIn } from "@/lib/entries.functions";
+import { getActiveEntry, getEntryResult, lockIn, proveEntry } from "@/lib/entries.functions";
+import type { ActiveEntry } from "@/lib/entries.server";
 import { boardQuery, chartQuery, priceQuery } from "@/lib/queries";
 import {
   HISTORY_MS,
@@ -104,6 +105,16 @@ function PlayError({ reset }: ErrorComponentProps) {
   );
 }
 
+const PROOF_ERRORS = {
+  locked: "This round has locked, so it can't take a proof any more. Your call still counts.",
+  no_entry: "We couldn't find that call. Refresh and try again.",
+  already_committed: "This call already has an onchain proof.",
+  commit_invalid: "The onchain commit didn't check out, so no proof was added. Your call still counts.",
+  wallet_cancelled: "You cancelled the transaction in your wallet, so no proof was added.",
+  wallet_failed: "The devnet transaction didn't go through. Make sure you have devnet SOL, then try again.",
+  failed: "That didn't save. Try again.",
+} as const;
+
 const LOCK_ERRORS = {
   locked: "Lock-in just closed for that round. Lock in again for the next one.",
   too_calm: "Too calm to call right now.",
@@ -165,6 +176,7 @@ function Play() {
   const queryClient = useQueryClient();
   const fetchEntry = useServerFn(getActiveEntry);
   const saveEntry = useServerFn(lockIn);
+  const addProof = useServerFn(proveEntry);
 
   // The line being drawn, and the lines before each edit for Undo.
   const [draft, setDraft] = useState<{ stroke: Stroke; past: Stroke[] }>(() => ({
@@ -194,6 +206,42 @@ function Play() {
     queryKey: entryKey,
     queryFn: () => fetchEntry({ data: { slug } }),
     staleTime: Infinity,
+  });
+
+  // A call locked in as a guest can still be committed onchain after connecting, until the round locks.
+  const prove = useMutation({
+    mutationFn: async (current: { roundStart: number; points: number[] }) => {
+      if (!wallet) return { ok: false as const, error: "wallet_failed" as const };
+      const salt = newSalt();
+      const hash = await commitHash({ slug, roundStart: current.roundStart, wallet: wallet.address, points: current.points, salt });
+      const solana = await import("@/lib/solana-wallet");
+      let signature: string;
+      try {
+        setCommitStep("Approve the transaction in your wallet…");
+        signature = await solana.sendMemo(wallet.address, memoText(hash));
+        bumpBalance();
+      } catch (e) {
+        const cancelled = e instanceof Error && /reject|cancel|denied/i.test(e.message);
+        return { ok: false as const, error: cancelled ? ("wallet_cancelled" as const) : ("wallet_failed" as const) };
+      } finally {
+        setCommitStep(null);
+      }
+      setCommitStep("Checking your commit on devnet…");
+      try {
+        return await addProof({ data: { slug, roundStart: current.roundStart, commit: { wallet: wallet.address, salt, signature } } });
+      } finally {
+        setCommitStep(null);
+      }
+    },
+    onSuccess: (result) => {
+      if (result.ok) {
+        queryClient.setQueryData<ActiveEntry | null>(entryKey, (old) => (old ? { ...old, commit: result.commit } : old));
+        setLockError(null);
+      } else {
+        setLockError(PROOF_ERRORS[result.error]);
+      }
+    },
+    onError: () => setLockError(PROOF_ERRORS.failed),
   });
 
   const lock = useMutation({
@@ -396,6 +444,17 @@ function Play() {
                 </p>
               )}
               {entry.commit && <CommitBadge commit={entry.commit} />}
+              {!entry.commit && wallet && untilLock !== null && untilLock > 15_000 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2 font-bold"
+                  disabled={prove.isPending}
+                  onClick={() => prove.mutate({ roundStart: entry.roundStart, points: entry.points })}
+                >
+                  <ShieldCheck aria-hidden="true" /> {prove.isPending ? "Adding proof…" : "Add onchain proof"}
+                </Button>
+              )}
             </div>
             <p className=" text-2xl font-bold text-primary figure">
               <span className="text-sm font-bold text-muted-foreground">Locks in</span> {show(untilLock)}
@@ -531,7 +590,7 @@ function Play() {
           {commitStep}
         </p>
       )}
-      {lockError && !entry && (
+      {lockError && (
         <p role="alert" className="mt-3 text-sm font-semibold text-destructive">
           {lockError}
         </p>

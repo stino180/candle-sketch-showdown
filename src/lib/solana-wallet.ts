@@ -10,6 +10,7 @@ type InjectedProvider = {
   connect(opts?: { onlyIfTrusted?: boolean }): Promise<{ publicKey: { toBase58(): string } } | void>;
   disconnect(): Promise<void>;
   signTransaction<T>(tx: T): Promise<T>;
+  signMessage?(message: Uint8Array, display?: string): Promise<{ signature: Uint8Array } | Uint8Array>;
 };
 
 type WalletWindow = Window & {
@@ -46,6 +47,14 @@ export async function connectWallet(name: WalletName): Promise<string> {
   if (!key) throw new Error("The wallet did not share an address");
   active = provider;
   return key;
+}
+
+/** Asks the connected wallet to sign a plain-text message (no transaction). Returns base64. */
+export async function signText(text: string): Promise<string> {
+  if (!active?.signMessage) throw new Error("This wallet can't sign messages");
+  const res = await active.signMessage(new TextEncoder().encode(text), "utf8");
+  const bytes = res instanceof Uint8Array ? res : res.signature;
+  return btoa(String.fromCharCode(...bytes));
 }
 
 export async function disconnectWallet(): Promise<void> {

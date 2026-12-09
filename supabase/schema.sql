@@ -65,6 +65,8 @@ create table if not exists public.players (
   name_changed_at timestamptz,
   created_at timestamptz not null default now()
 );
+-- A wallet signs in once (src/lib/wallet-auth.ts); its player then follows it to any device.
+alter table public.players add column if not exists wallet text unique;
 
 create table if not exists public.entries (
   id uuid primary key default gen_random_uuid(),

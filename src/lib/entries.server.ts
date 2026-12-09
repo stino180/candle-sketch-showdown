@@ -104,6 +104,65 @@ export async function saveEntry(input: {
   return { ok: true, entry: { roundStart: input.roundStart, points, basePrice: price.price, anchorAt, commit } };
 }
 
+export type ProofResult =
+  | { ok: true; commit: CommitInfo }
+  | { ok: false; error: "locked" | "no_entry" | "already_committed" | "commit_invalid" | "failed" };
+
+/**
+ * Adds an onchain commit to a call that was locked in as a guest, as long as the round hasn't
+ * locked yet. The points can't change: the commit hashes the call already saved. A commit that
+ * doesn't check out is removed again; the call itself stays.
+ */
+export async function addProof(input: {
+  playerId: string;
+  slug: string;
+  roundStart: number;
+  commit: { wallet: string; salt: string; signature: string };
+}): Promise<ProofResult> {
+  if (!isRoundStart(input.roundStart) || Date.now() >= lockTime(input.roundStart)) return { ok: false, error: "locked" };
+  const token = await findToken(input.slug);
+  if (!token) return { ok: false, error: "no_entry" };
+  const { data: round } = await supabaseAdmin
+    .from("rounds")
+    .select("id")
+    .eq("token_address", token.address)
+    .eq("starts_at", new Date(input.roundStart).toISOString())
+    .maybeSingle();
+  if (!round) return { ok: false, error: "no_entry" };
+  const { data: entry } = await supabaseAdmin
+    .from("entries")
+    .select("id, points, commit_sig")
+    .eq("round_id", round.id)
+    .eq("player_id", input.playerId)
+    .maybeSingle();
+  const points = entry ? readPoints(entry.points) : null;
+  if (!entry || !points) return { ok: false, error: "no_entry" };
+  if (entry.commit_sig) return { ok: false, error: "already_committed" };
+
+  const hash = await commitHash({ slug: input.slug, roundStart: input.roundStart, wallet: input.commit.wallet, points, salt: input.commit.salt });
+  const { data: claimed, error } = await supabaseAdmin
+    .from("entries")
+    .update({ wallet: input.commit.wallet, salt: input.commit.salt, commit_sig: input.commit.signature, commit_hash: hash, verified: false })
+    .eq("id", entry.id)
+    .is("commit_sig", null)
+    .select("id")
+    .maybeSingle();
+  if (error || !claimed) {
+    if (error) console.error(error);
+    return { ok: false, error: error ? "failed" : "already_committed" };
+  }
+  const check = await verifyCommit(input.commit.signature, { wallet: input.commit.wallet, memo: memoText(hash), deadline: lockTime(input.roundStart) });
+  if (check !== "verified" && check !== "pending") {
+    await supabaseAdmin
+      .from("entries")
+      .update({ wallet: null, salt: null, commit_sig: null, commit_hash: null, verified: null })
+      .eq("id", entry.id);
+    return { ok: false, error: "commit_invalid" };
+  }
+  if (check === "verified") await supabaseAdmin.from("entries").update({ verified: true }).eq("id", entry.id);
+  return { ok: true, commit: { wallet: input.commit.wallet, signature: input.commit.signature, verified: check === "verified" } };
+}
+
 // base_price is the price when the player locked in, kept for display only: points are % change from the round's p0.
 /** The player's entry for a round of this token that has not finished yet, if any. */
 export async function findActiveEntry(slug: string, playerId: string): Promise<ActiveEntry | null> {

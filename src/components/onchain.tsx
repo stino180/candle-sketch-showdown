@@ -1,5 +1,11 @@
 import { ExternalLink, ShieldCheck, Wallet } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
+
+import { useWalletSignIn } from "@/components/name-card";
+import { getMe } from "@/lib/players.functions";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -58,6 +64,10 @@ export function HeaderWallet() {
   const balance = useDevnetBalance(wallet?.address ?? null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const fetchMe = useServerFn(getMe);
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => fetchMe(), staleTime: Infinity });
+  const signIn = useWalletSignIn();
+  const linked = me?.wallet != null && me.wallet === wallet?.address;
 
   if (!wallet) {
     return (
@@ -98,6 +108,29 @@ export function HeaderWallet() {
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {linked ? (
+          <DropdownMenuItem asChild>
+            <Link to="/me">
+              Playing as <span className="truncate font-semibold">{me?.name}</span>
+              <span className="ml-auto text-xs text-muted-foreground">Change</span>
+            </Link>
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem
+            disabled={signIn.isPending}
+            onSelect={(e) => {
+              e.preventDefault();
+              signIn.mutate(wallet.address);
+            }}
+          >
+            {signIn.isPending ? "Check your wallet…" : "Sign in to save your name"}
+          </DropdownMenuItem>
+        )}
+        {signIn.data && !signIn.data.ok && (
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">
+            {signIn.data.error === "cancelled" ? "Signature cancelled." : "That sign-in didn't check out. Try again."}
+          </p>
+        )}
         <DropdownMenuItem
           disabled={busy}
           onSelect={async (e) => {

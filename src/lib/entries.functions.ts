@@ -4,9 +4,15 @@ import { z } from "zod";
 import { SALT_RE, SIGNATURE_RE, WALLET_RE } from "./commit";
 
 import { guestId } from "./guest.server";
-import { findActiveEntry, findEntryResult, listMyRounds, saveEntry } from "./entries.server";
+import { addProof, findActiveEntry, findEntryResult, listMyRounds, saveEntry } from "./entries.server";
 
 const slug = z.string().regex(/^[a-z0-9]{1,24}$/);
+
+const commitInput = z.object({
+  wallet: z.string().regex(WALLET_RE),
+  salt: z.string().regex(SALT_RE),
+  signature: z.string().regex(SIGNATURE_RE),
+});
 
 const lockInInput = z.object({
   slug,
@@ -36,3 +42,8 @@ export const getEntryResult = createServerFn({ method: "POST" })
   .handler(async ({ data }) => findEntryResult(data.slug, guestId(), data.roundStart));
 
 export const getMyRounds = createServerFn({ method: "POST" }).handler(async () => listMyRounds(guestId()));
+
+/** Adds an onchain commit to a call locked in as a guest, before its round locks. */
+export const proveEntry = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ slug, roundStart: z.number().int(), commit: commitInput }).parse(d))
+  .handler(async ({ data }) => addProof({ ...data, playerId: guestId() }));

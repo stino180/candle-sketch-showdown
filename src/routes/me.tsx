@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 
+import { NameCard } from "@/components/name-card";
 import { explorerTxUrl } from "@/lib/commit";
 import { getMyRounds } from "@/lib/entries.functions";
 import type { MyRound } from "@/lib/entries.server";
@@ -35,7 +36,7 @@ function MyRounds() {
     <main className="mx-auto max-w-4xl px-4 pb-20 pt-10">
       <h1 className="text-4xl font-bold tracking-tight">My rounds</h1>
       <p className="mt-2 text-muted-foreground">
-        Every call you've made from this browser, newest first.
+        Every call you've made, newest first.
         {scored.length > 0 && (
           <>
             {" "}
@@ -45,6 +46,7 @@ function MyRounds() {
           </>
         )}
       </p>
+      <NameCard />
 
       {isPending ? (
         <p className="mt-8 text-muted-foreground">Loading your rounds…</p>

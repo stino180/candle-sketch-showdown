@@ -1,24 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type FormEvent } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { NAME_MAX, NAME_MIN, cleanName } from "@/lib/names";
-import { getLeaderboard, getMe, renameMe } from "@/lib/players.functions";
-import type { BoardRow, Me, Period } from "@/lib/players.server";
+import { NameCard } from "@/components/name-card";
+import { getLeaderboard } from "@/lib/players.functions";
+import type { BoardRow, Period } from "@/lib/players.server";
 import { cn } from "@/lib/utils";
 
 const TOP = 50;
-
-const RENAME_ERRORS = {
-  invalid: `Use ${NAME_MIN}-${NAME_MAX} letters, numbers and spaces.`,
-  taken: "That name is taken. Try another.",
-  used: "You've already changed your name once.",
-  failed: "That didn't save. Try again.",
-} as const;
 
 export const Route = createFileRoute("/leaderboard")({
   validateSearch: (search: Record<string, unknown>): { tab?: "all" } =>
@@ -75,113 +65,6 @@ function Leaderboard() {
         </TabsContent>
       </Tabs>
     </main>
-  );
-}
-
-function NameCard() {
-  const queryClient = useQueryClient();
-  const fetchMe = useServerFn(getMe);
-  const rename = useServerFn(renameMe);
-  const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => fetchMe(), staleTime: Infinity });
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const save = useMutation({
-    mutationFn: (name: string) => rename({ data: { name } }),
-    onSuccess: (result) => {
-      if (!result.ok) {
-        setError(RENAME_ERRORS[result.error]);
-        return;
-      }
-      queryClient.setQueryData<Me>(["me"], result.me);
-      void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
-      setEditing(false);
-      setError(null);
-    },
-    onError: () => setError(RENAME_ERRORS.failed),
-  });
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const name = cleanName(draft);
-    if (!name) {
-      setError(RENAME_ERRORS.invalid);
-      return;
-    }
-    save.mutate(name);
-  }
-
-  return (
-    <section
-      aria-label="Your name"
-      className="mt-5 rounded-lg border border-border bg-card px-4 py-3"
-    >
-      {!editing ? (
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-          <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">You're playing as</p>
-            <p className="truncate text-xl font-bold" data-testid="my-name">
-              {me ? me.name : "…"}
-            </p>
-          </div>
-          {me?.canRename && (
-            <Button
-              variant="secondary"
-              className="shrink-0 rounded-md font-bold"
-              onClick={() => {
-                setDraft(me.name);
-                setError(null);
-                setEditing(true);
-              }}
-            >
-              Change name
-            </Button>
-          )}
-        </div>
-      ) : (
-        <form onSubmit={submit} noValidate>
-          <label htmlFor="display-name" className="text-xs text-muted-foreground">
-            New name
-          </label>
-          <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
-            <Input
-              id="display-name"
-              autoFocus
-              value={draft}
-              maxLength={NAME_MAX}
-              autoComplete="off"
-              aria-invalid={error !== null}
-              aria-describedby="display-name-help"
-              onChange={(event) => {
-                setDraft(event.target.value);
-                setError(null);
-              }}
-              className="h-11 rounded-md px-4"
-            />
-            <Button type="submit" disabled={save.isPending} className="h-11 rounded-md font-bold">
-              Save
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-11 rounded-md"
-              onClick={() => setEditing(false)}
-            >
-              Cancel
-            </Button>
-          </div>
-          <p
-            id="display-name-help"
-            role={error ? "alert" : undefined}
-            className={cn("mt-2 text-xs", error ? "text-destructive" : "text-muted-foreground")}
-          >
-            {error ??
-              `You can only change your name once. ${NAME_MIN}-${NAME_MAX} letters, numbers and spaces.`}
-          </p>
-        </form>
-      )}
-    </section>
   );
 }
 

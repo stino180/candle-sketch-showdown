@@ -133,6 +133,7 @@ export type Database = {
           display_name: string
           id: string
           name_changed_at: string | null
+          wallet: string | null
         }
         ComputedFields: never
         Insert: {
@@ -140,12 +141,14 @@ export type Database = {
           display_name: string
           id: string
           name_changed_at?: string | null
+          wallet?: string | null
         }
         Update: {
           created_at?: string
           display_name?: string
           id?: string
           name_changed_at?: string | null
+          wallet?: string | null
         }
         Relationships: []
       }
