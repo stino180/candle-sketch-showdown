@@ -16,7 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { bumpBalance, setWallet, useBalanceVersion, useWallet } from "@/lib/wallet-store";
+import { setWallet, useBalanceVersion, useWallet } from "@/lib/wallet-store";
 import { explorerTxUrl } from "@/lib/commit";
 import type { CommitInfo, RevealedCommit } from "@/lib/entries.server";
 
@@ -63,7 +63,6 @@ export function HeaderWallet() {
   const wallet = useWallet();
   const balance = useDevnetBalance(wallet?.address ?? null);
   const [note, setNote] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const fetchMe = useServerFn(getMe);
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => fetchMe(), staleTime: Infinity });
   const signIn = useWalletSignIn();
@@ -132,23 +131,14 @@ export function HeaderWallet() {
           </p>
         )}
         <DropdownMenuItem
-          disabled={busy}
-          onSelect={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setNote(null);
-            try {
-              const m = await import("@/lib/solana-wallet");
-              await m.requestDevnetSol(wallet.address);
-              bumpBalance();
-            } catch {
-              setNote("The devnet faucet is busy. Use faucet.solana.com with your address instead.");
-            } finally {
-              setBusy(false);
-            }
+          onSelect={() => {
+            // Solana closed the devnet RPC faucet; the web faucet is the way now.
+            void navigator.clipboard?.writeText(wallet.address).catch(() => {});
+            window.open("https://faucet.solana.com", "_blank", "noopener");
+            setNote("Your address is copied. Paste it on faucet.solana.com, pick devnet, then come back.");
           }}
         >
-          {busy ? "Requesting devnet SOL…" : "Get devnet SOL"}
+          Get devnet SOL
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={async () => {
