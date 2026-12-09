@@ -6,7 +6,8 @@ import { scoreEntry, type ScoreBreakdown } from "./score";
 import { SOL_MINT } from "./tokens";
 import { STROKE_POINTS } from "./stroke";
 import { canonicalPoints, commitHash, commitMessage, memoText } from "./commit";
-import { verifyCommit } from "./commit.server";
+import { stakePaid, verifyCommit } from "./commit.server";
+import { STAKE_LAMPORTS } from "./stakes";
 
 export type CommitInfo = { wallet: string; signature: string; verified: boolean };
 export type ActiveEntry = { roundStart: number; points: number[]; basePrice: number | null; anchorAt: number; commit: CommitInfo | null };
@@ -26,6 +27,8 @@ export async function saveEntry(input: {
   points: number[];
   /** A wallet player's devnet commit: who signed, the secret salt, and the transaction. */
   commit?: { wallet: string; salt: string; signature: string } | undefined;
+  /** The commit transaction also sends STAKE_LAMPORTS devnet SOL to the treasury. */
+  stake?: boolean | undefined;
 }): Promise<LockInResult> {
   const now = Date.now();
   // A call is only accepted for the nearest round, up to 60 seconds before it starts.
@@ -76,6 +79,7 @@ export async function saveEntry(input: {
       ...(input.commit && hash
         ? { wallet: input.commit.wallet, salt: input.commit.salt, commit_sig: input.commit.signature, commit_hash: hash, verified: false }
         : {}),
+      ...(input.commit && input.stake ? { stake_lamports: STAKE_LAMPORTS } : {}),
     })
     .select("id")
     .single();
@@ -98,7 +102,10 @@ export async function saveEntry(input: {
       await supabaseAdmin.from("entries").delete().eq("id", saved.id);
       return { ok: false, error: "commit_invalid" };
     }
-    if (check === "verified") await supabaseAdmin.from("entries").update({ verified: true }).eq("id", saved.id);
+    if (check === "verified") {
+      const staked = input.stake ? await stakePaid(input.commit.signature, input.commit.wallet) : false;
+      await supabaseAdmin.from("entries").update({ verified: true, ...(input.stake ? { stake_ok: staked } : {}) }).eq("id", saved.id);
+    }
     commit = { wallet: input.commit.wallet, signature: input.commit.signature, verified: check === "verified" };
   }
   return { ok: true, entry: { roundStart: input.roundStart, points, basePrice: price.price, anchorAt, commit } };
@@ -259,12 +266,14 @@ export type MyRound = {
   real: (number | null)[] | null;
   score: number | null;
   commit: { signature: string; verified: boolean } | null;
+  /** Devnet stake: what was staked (once the transfer checked out) and what came back. */
+  stake: { lamports: number; payout: number | null; kind: string | null } | null;
 };
 
 export async function listMyRounds(playerId: string): Promise<MyRound[]> {
   const { data: entries, error } = await supabaseAdmin
     .from("entries")
-    .select("points, score, commit_sig, verified, rounds!inner(id, token_symbol, token_address, starts_at, status)")
+    .select("points, score, commit_sig, verified, stake_ok, stake_lamports, payout_lamports, payout_kind, rounds!inner(id, token_symbol, token_address, starts_at, status)")
     .eq("player_id", playerId)
     .order("created_at", { ascending: false })
     .limit(50);
@@ -313,6 +322,14 @@ export async function listMyRounds(playerId: string): Promise<MyRound[]> {
         real,
         score: row.score === null ? null : Number(row.score),
         commit: row.commit_sig ? { signature: row.commit_sig, verified: row.verified === true } : null,
+        stake:
+          row.stake_ok && row.stake_lamports
+            ? {
+                lamports: Number(row.stake_lamports),
+                payout: row.payout_lamports === null ? null : Number(row.payout_lamports),
+                kind: row.payout_kind,
+              }
+            : null,
       },
     ];
   });

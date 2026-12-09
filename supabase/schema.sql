@@ -179,3 +179,21 @@ grant all on all functions in schema public to service_role;
 alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant all on sequences to service_role;
 alter default privileges in schema public grant all on functions to service_role;
+
+-- Devnet stakes (src/lib/stakes.ts): a wallet call can carry 0.05 devnet SOL to the game's
+-- treasury in its commit transaction; pots are paid out once per round (src/lib/payout.server.ts).
+alter table public.entries add column if not exists stake_lamports bigint;
+alter table public.entries add column if not exists stake_ok boolean;
+alter table public.entries add column if not exists payout_lamports bigint;
+alter table public.entries add column if not exists payout_kind text;
+
+create table if not exists public.round_payouts (
+  round_id uuid primary key references public.rounds (id) on delete cascade,
+  status text not null,            -- sending | sent | unknown
+  signature text,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.round_payouts enable row level security;
+grant all on public.round_payouts to service_role;

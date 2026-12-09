@@ -11,7 +11,14 @@ export const Route = createFileRoute("/api/public/jobs/tick-rounds")({
         if (authFailure) return authFailure;
         const { tickRounds } = await import("@/lib/round-engine.server");
         try {
-          return Response.json({ ok: true, ...(await tickRounds(Date.now())) });
+          const result = await tickRounds(Date.now());
+          // Devnet stake payouts for finished rounds; a failure here never blocks the rounds.
+          const { settlePayouts } = await import("@/lib/payout.server");
+          const payouts = await settlePayouts().catch((error) => {
+            console.error(error);
+            return 0;
+          });
+          return Response.json({ ok: true, ...result, payouts });
         } catch (error) {
           console.error(error);
           return Response.json({ ok: false }, { status: 500 });

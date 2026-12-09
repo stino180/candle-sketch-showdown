@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { DEVNET_RPC, MEMO_PROGRAM_ID, checkCommitTx, memoText, type CommitCheck, type ParsedCommitTx } from "./commit";
+import { DEVNET_RPC, MEMO_PROGRAM_ID, checkCommitTx, memoText, stakeIn, type CommitCheck, type ParsedCommitTx } from "./commit";
+import { STAKE_LAMPORTS, TREASURY_ADDRESS } from "./stakes";
 
 type RpcInstruction = { programId?: string; program?: string; parsed?: unknown };
 type RpcTx = {
@@ -37,7 +38,21 @@ export async function loadCommitTx(signature: string): Promise<ParsedCommitTx | 
     memos: tx.transaction.message.instructions
       .filter((i) => i.programId === MEMO_PROGRAM_ID && typeof i.parsed === "string")
       .map((i) => i.parsed as string),
+    transfers: tx.transaction.message.instructions
+      .filter((i) => i.program === "system")
+      .map((i) => i.parsed as { type?: string; info?: { source?: string; destination?: string; lamports?: number } })
+      .filter((p) => p?.type === "transfer" && p.info?.source && p.info.destination)
+      .map((p) => ({ source: p.info!.source!, destination: p.info!.destination!, lamports: Number(p.info!.lamports ?? 0) })),
   };
+}
+
+/** Whether the commit transaction also carried the full stake to the treasury. */
+export async function stakePaid(signature: string, wallet: string): Promise<boolean> {
+  try {
+    return stakeIn(await loadCommitTx(signature), wallet, TREASURY_ADDRESS) >= STAKE_LAMPORTS;
+  } catch {
+    return false;
+  }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -65,7 +80,7 @@ export async function verifyCommit(
 export async function settlePendingCommits(roundId: string, deadline: number): Promise<void> {
   const { data: pending } = await supabaseAdmin
     .from("entries")
-    .select("id, wallet, commit_hash, commit_sig")
+    .select("id, wallet, commit_hash, commit_sig, stake_lamports")
     .eq("round_id", roundId)
     .eq("verified", false)
     .not("commit_sig", "is", null);
@@ -77,7 +92,9 @@ export async function settlePendingCommits(roundId: string, deadline: number): P
         { wallet: e.wallet, memo: memoText(e.commit_hash), deadline },
         { attempts: 2, delayMs: 1000 },
       );
-      if (check === "verified") await supabaseAdmin.from("entries").update({ verified: true }).eq("id", e.id);
+      if (check !== "verified") return;
+      const staked = e.stake_lamports ? await stakePaid(e.commit_sig, e.wallet) : false;
+      await supabaseAdmin.from("entries").update({ verified: true, ...(e.stake_lamports ? { stake_ok: staked } : {}) }).eq("id", e.id);
     }),
   );
 }

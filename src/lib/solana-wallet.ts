@@ -84,9 +84,10 @@ export async function requestDevnetSol(wallet: string): Promise<void> {
 }
 
 /** Signs and sends one devnet transaction carrying the memo; resolves with its signature once confirmed. */
-export async function sendMemo(wallet: string, memo: string): Promise<string> {
+/** Sends the commit memo; with `stake`, the same transaction also pays the stake to the treasury. */
+export async function sendMemo(wallet: string, memo: string, stake?: { to: string; lamports: number }): Promise<string> {
   if (!active) throw new Error("Connect a wallet first");
-  const [{ PublicKey, Transaction, TransactionInstruction }, { Buffer }] = await Promise.all([
+  const [{ PublicKey, SystemProgram, Transaction, TransactionInstruction }, { Buffer }] = await Promise.all([
     import("@solana/web3.js"),
     import("buffer"),
   ]);
@@ -100,6 +101,7 @@ export async function sendMemo(wallet: string, memo: string): Promise<string> {
       data: Buffer.from(memo, "utf8"),
     }),
   );
+  if (stake) tx.add(SystemProgram.transfer({ fromPubkey: payer, toPubkey: new PublicKey(stake.to), lamports: stake.lamports }));
   const signed = await active.signTransaction(tx);
   const signature = await conn.sendRawTransaction(signed.serialize());
   await conn.confirmTransaction({ signature, ...latest }, "confirmed");

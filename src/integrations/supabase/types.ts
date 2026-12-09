@@ -84,6 +84,10 @@ export type Database = {
           salt: string | null
           score: number | null
           verified: boolean | null
+          stake_lamports: number | null
+          stake_ok: boolean | null
+          payout_lamports: number | null
+          payout_kind: string | null
           wallet: string | null
         }
         ComputedFields: never
@@ -100,6 +104,10 @@ export type Database = {
           salt?: string | null
           score?: number | null
           verified?: boolean | null
+          stake_lamports?: number | null
+          stake_ok?: boolean | null
+          payout_lamports?: number | null
+          payout_kind?: string | null
           wallet?: string | null
         }
         Update: {
@@ -115,6 +123,10 @@ export type Database = {
           salt?: string | null
           score?: number | null
           verified?: boolean | null
+          stake_lamports?: number | null
+          stake_ok?: boolean | null
+          payout_lamports?: number | null
+          payout_kind?: string | null
           wallet?: string | null
         }
         Relationships: [
@@ -126,6 +138,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      round_payouts: {
+        Row: {
+          round_id: string
+          status: string
+          signature: string | null
+          error: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          round_id: string
+          status: string
+          signature?: string | null
+          error?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          round_id?: string
+          status?: string
+          signature?: string | null
+          error?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       players: {
         Row: {

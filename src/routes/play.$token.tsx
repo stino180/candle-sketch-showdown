@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
 import { getRoundState } from "@/lib/round-state.functions";
 import { canonicalPoints, commitHash, memoText, newSalt } from "@/lib/commit";
+import { formatSol, STAKE_LAMPORTS, TREASURY_ADDRESS } from "@/lib/stakes";
 import { getActiveEntry, getEntryResult, lockIn, proveEntry } from "@/lib/entries.functions";
 import type { ActiveEntry } from "@/lib/entries.server";
 import { boardQuery, chartQuery, priceQuery } from "@/lib/queries";
@@ -197,6 +198,8 @@ function Play() {
     [],
   );
   const [lockError, setLockError] = useState<string | null>(null);
+  // Wallet players can put 0.05 devnet SOL on their call (src/lib/stakes.ts).
+  const [stake, setStake] = useState(false);
   const wallet = useWallet();
   const [commitStep, setCommitStep] = useState<string | null>(null);
   const observe = useServerFn(getRoundState);
@@ -255,7 +258,11 @@ function Play() {
       let signature: string;
       try {
         setCommitStep("Approve the transaction in your wallet…");
-        signature = await solana.sendMemo(wallet.address, memoText(hash));
+        signature = await solana.sendMemo(
+          wallet.address,
+          memoText(hash),
+          stake ? { to: TREASURY_ADDRESS, lamports: STAKE_LAMPORTS } : undefined,
+        );
         bumpBalance();
       } catch (e) {
         const cancelled = e instanceof Error && /reject|cancel|denied/i.test(e.message);
@@ -265,7 +272,7 @@ function Play() {
       }
       setCommitStep("Checking your commit on devnet…");
       try {
-        return await saveEntry({ data: { slug, ...input, points, commit: { wallet: wallet.address, salt, signature } } });
+        return await saveEntry({ data: { slug, ...input, points, commit: { wallet: wallet.address, salt, signature }, stake } });
       } finally {
         setCommitStep(null);
       }
@@ -545,6 +552,22 @@ function Play() {
       )}
       {!entry && (
         <div className="mt-4 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-2 sm:gap-3">
+          {wallet && (
+            <label className="col-span-full flex cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={stake}
+                onChange={(e) => setStake(e.target.checked)}
+                className="size-4 accent-[var(--player)]"
+              />
+              <span>
+                Stake <span className="figure font-semibold">{formatSol(STAKE_LAMPORTS)}</span> (devnet) on this call.{" "}
+                <span className="text-muted-foreground">
+                  Stakers split the round's pot by score; refunded if you're the only one or the round is void.
+                </span>
+              </span>
+            </label>
+          )}
           <Button
             variant="outline"
             size="lg"
@@ -576,7 +599,7 @@ function Play() {
               lock.mutate({ roundStart: openRoundStart(Date.now(), margin), points: snapped });
             }}
           >
-            <Lock aria-hidden="true" /> {lock.isPending ? "Locking…" : wallet ? "Lock in onchain" : "Lock in"}
+            <Lock aria-hidden="true" /> {lock.isPending ? "Locking…" : wallet ? (stake ? "Stake & lock in" : "Lock in onchain") : "Lock in"}
           </Button>
         </div>
       )}

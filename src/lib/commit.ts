@@ -61,7 +61,17 @@ export type ParsedCommitTx = {
   blockTime: number | null;
   signers: string[];
   memos: string[];
+  /** System-program SOL transfers in the transaction (for devnet stakes). */
+  transfers?: { source: string; destination: string; lamports: number }[];
 };
+
+/** Lamports `wallet` sent to `treasury` in this transaction. */
+export function stakeIn(tx: ParsedCommitTx | null, wallet: string, treasury: string): number {
+  if (!tx || tx.err) return 0;
+  return (tx.transfers ?? [])
+    .filter((t) => t.source === wallet && t.destination === treasury)
+    .reduce((sum, t) => sum + t.lamports, 0);
+}
 
 export type CommitCheck = "verified" | "pending" | "failed_tx" | "wrong_signer" | "wrong_memo" | "too_late";
 

@@ -27,6 +27,8 @@ const lockInInput = z.object({
       signature: z.string().regex(SIGNATURE_RE),
     })
     .optional(),
+  // Devnet stake carried by the commit transaction; only with a commit.
+  stake: z.boolean().optional(),
 });
 
 export const lockIn = createServerFn({ method: "POST" })

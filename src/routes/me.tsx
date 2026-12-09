@@ -5,6 +5,7 @@ import { ExternalLink, ShieldCheck } from "lucide-react";
 
 import { NameCard } from "@/components/name-card";
 import { explorerTxUrl } from "@/lib/commit";
+import { formatSol } from "@/lib/stakes";
 import { getMyRounds } from "@/lib/entries.functions";
 import type { MyRound } from "@/lib/entries.server";
 import { cn } from "@/lib/utils";
@@ -100,6 +101,17 @@ function RoundList({ title, rounds }: { title: string; rounds: MyRound[] }) {
                   {r.commit.verified ? "Onchain proof" : "Commit sent"}
                   <ExternalLink className="size-3" aria-hidden="true" />
                 </a>
+              )}
+              {r.stake && (
+                <p className="figure mt-1 text-xs text-muted-foreground">
+                  Staked {formatSol(r.stake.lamports)}
+                  {r.stake.kind === "win" && r.stake.payout !== null && (
+                    <span className="font-semibold text-foreground"> · won {formatSol(r.stake.payout)}</span>
+                  )}
+                  {r.stake.kind === "refund" && " · refunded"}
+                  {r.stake.kind === "lost" && " · lost"}
+                  {r.stake.kind === null && (r.status === "done" || r.status === "void") && " · paying out…"}
+                </p>
               )}
             </div>
             <MiniChart points={r.points} real={r.real} className="col-span-2 row-start-2 h-16 w-full sm:col-span-1 sm:row-start-auto" />
