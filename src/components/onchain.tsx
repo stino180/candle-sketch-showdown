@@ -185,7 +185,7 @@ export function CommitBadge({ commit }: { commit: CommitInfo }) {
       href={explorerTxUrl(commit.signature)}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1.5 text-xs font-bold text-primary underline-offset-4 hover:underline"
+      className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline-offset-4 hover:underline"
     >
       <ShieldCheck className="size-3.5" aria-hidden="true" />
       {commit.verified ? "Committed on Solana devnet" : "Commit sent, confirming…"}
@@ -198,7 +198,7 @@ export function CommitBadge({ commit }: { commit: CommitInfo }) {
 export function CommitProof({ commit }: { commit: RevealedCommit }) {
   return (
     <details className="mt-3 rounded-xl border border-border px-3 py-2 text-sm">
-      <summary className="flex cursor-pointer items-center gap-2 font-bold">
+      <summary className="flex cursor-pointer items-center gap-2 font-medium">
         <ShieldCheck className={commit.verified ? "size-4 text-primary" : "size-4 text-muted-foreground"} aria-hidden="true" />
         {commit.verified ? "Verified onchain: called before lock-in" : "Onchain commit not verified"}
       </summary>
@@ -215,7 +215,7 @@ export function CommitProof({ commit }: { commit: RevealedCommit }) {
           href={explorerTxUrl(commit.signature)}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 font-bold text-primary underline-offset-4 hover:underline"
+          className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
         >
           View the transaction on Solana Explorer <ExternalLink className="size-3" aria-hidden="true" />
         </a>

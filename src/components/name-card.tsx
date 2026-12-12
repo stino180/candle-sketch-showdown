@@ -109,14 +109,14 @@ export function NameCard() {
                 "You're playing as"
               )}
             </p>
-            <p className="truncate text-xl font-bold" data-testid="my-name">
+            <p className="truncate text-xl font-medium" data-testid="my-name">
               {me ? me.name : "…"}
             </p>
           </div>
           {me?.canRename && (
             <Button
               variant="secondary"
-              className="shrink-0 rounded-md font-bold"
+              className="shrink-0 rounded-md font-medium"
               onClick={() => {
                 setDraft(me.name);
                 setError(null);
@@ -147,7 +147,7 @@ export function NameCard() {
               }}
               className="h-11 rounded-md px-4"
             />
-            <Button type="submit" disabled={save.isPending} className="h-11 rounded-md font-bold">
+            <Button type="submit" disabled={save.isPending} className="h-11 rounded-md font-medium">
               Save
             </Button>
             <Button

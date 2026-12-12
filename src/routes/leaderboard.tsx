@@ -50,10 +50,10 @@ function Leaderboard() {
         }
       >
         <TabsList className="h-11 w-full rounded-md p-1">
-          <TabsTrigger value="today" className="flex-1 rounded-md py-2 font-bold">
+          <TabsTrigger value="today" className="flex-1 rounded-md py-2 font-medium">
             Today
           </TabsTrigger>
-          <TabsTrigger value="all" className="flex-1 rounded-md py-2 font-bold">
+          <TabsTrigger value="all" className="flex-1 rounded-md py-2 font-medium">
             All time
           </TabsTrigger>
         </TabsList>
@@ -123,7 +123,7 @@ function Board({ period }: { period: Period }) {
       {!mine && (
         <p className="mt-4 text-sm text-muted-foreground">
           {period === "today" ? "You're not on today's board yet." : "You're not on the board yet."}{" "}
-          <Link to="/" className="font-bold text-primary underline-offset-4 hover:underline">
+          <Link to="/" className="font-medium text-primary underline-offset-4 hover:underline">
             Play a round
           </Link>{" "}
           to get ranked.
@@ -146,7 +146,7 @@ function BoardItem({ row }: { row: BoardRow }) {
     >
       <span
         className={cn(
-          "flex h-9 min-w-9 shrink-0 items-center justify-center rounded-md bg-muted px-2 text-lg font-bold figure",
+          "flex h-9 min-w-9 shrink-0 items-center justify-center rounded-md bg-muted px-2 text-lg font-medium figure",
           first && "bg-primary text-primary-foreground",
         )}
       >
@@ -154,10 +154,10 @@ function BoardItem({ row }: { row: BoardRow }) {
         {row.rank}
       </span>
       <div className="min-w-0">
-        <p className="flex items-center gap-2 font-bold">
+        <p className="flex items-center gap-2 font-medium">
           <span className="truncate">{row.name}</span>
           {row.isMe && (
-            <span className="shrink-0 rounded-md bg-player px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-background">
+            <span className="shrink-0 rounded-md bg-player px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-background">
               You
             </span>
           )}
@@ -167,7 +167,7 @@ function BoardItem({ row }: { row: BoardRow }) {
           {row.best.toLocaleString("en-US")}
         </p>
       </div>
-      <p className="shrink-0 text-right text-xl font-bold figure">
+      <p className="shrink-0 text-right text-xl font-medium figure">
         {row.total.toLocaleString("en-US")}
         <span className="block font-sans text-[11px] font-medium text-muted-foreground">total</span>
       </p>

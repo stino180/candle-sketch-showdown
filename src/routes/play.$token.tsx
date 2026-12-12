@@ -81,7 +81,7 @@ function PlayNotFound() {
     <div className="mx-auto max-w-md px-4 py-16 text-center">
       <h1 className="text-3xl">No rounds for “{token}”</h1>
       <p className="mt-2 text-muted-foreground">That token isn't on today's board.</p>
-      <Button asChild className="mt-6 rounded-md font-bold">
+      <Button asChild className="mt-6 rounded-md font-medium">
         <Link to="/">Back to the board</Link>
       </Button>
     </div>
@@ -94,7 +94,7 @@ function PlayError({ reset }: ErrorComponentProps) {
     <div className="mx-auto max-w-md px-4 py-16 text-center">
       <h1 className="text-3xl">This round didn't load</h1>
       <Button
-        className="mt-6 rounded-md font-bold"
+        className="mt-6 rounded-md font-medium"
         onClick={() => {
           router.invalidate();
           reset();
@@ -145,21 +145,21 @@ function ScoreCard({ result }: { result: ScoreBreakdown }) {
   return (
     <div className="grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-6">
       <p>
-        <span className="block text-xs font-bold uppercase tracking-wide text-muted-foreground">Your score</span>
-        <span className=" text-5xl font-bold leading-none text-primary figure">{result.score}</span>
-        <span className="ml-1 text-sm font-bold text-muted-foreground">/ 375</span>
+        <span className="block text-xs text-muted-foreground">Your score</span>
+        <span className=" text-5xl font-medium leading-none text-primary figure">{result.score}</span>
+        <span className="ml-1 text-sm font-medium text-muted-foreground">/ 375</span>
       </p>
       <div className="min-w-0">
         <dl className="grid grid-cols-3 gap-2">
           {parts.map((part) => (
             <div key={part.label} className="rounded-xl border border-border bg-card px-3 py-2">
               <dt className="text-xs text-muted-foreground">{part.label}</dt>
-              <dd className=" text-xl font-bold figure">{part.value}</dd>
+              <dd className=" text-xl font-medium figure">{part.value}</dd>
             </div>
           ))}
         </dl>
         <p className="mt-2 text-sm text-muted-foreground">
-          <span className="font-bold text-foreground">vs flat line:</span> {vsFlat(result)}
+          <span className="font-medium text-foreground">vs flat line:</span> {vsFlat(result)}
         </p>
       </div>
     </div>
@@ -426,13 +426,13 @@ function Play() {
       >
         {phase === "draw" && (
           <>
-            <p className="font-bold">{tooCalm ? "Too calm to call right now" : "Draw the next round"}</p>
+            <p className="font-medium">{tooCalm ? "Too calm to call right now" : "Draw the next round"}</p>
             <p className="text-sm text-muted-foreground">
               {tooCalm ? (
                 "This token is barely moving. Check back next round."
               ) : (
                 <>
-                  Locks in <span className="font-bold text-foreground figure">{show(untilLock)}</span>
+                  Locks in <span className="font-medium text-foreground figure">{show(untilLock)}</span>
                 </>
               )}
             </p>
@@ -441,7 +441,7 @@ function Play() {
         {phase === "open" && entry && (
           <>
             <div>
-              <p className="flex items-center gap-2 font-bold">
+              <p className="flex items-center gap-2 font-medium">
                 <Check className="size-4 text-primary" aria-hidden="true" />
                 Your call is in
               </p>
@@ -455,7 +455,7 @@ function Play() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="mt-2 font-bold"
+                  className="mt-2 font-medium"
                   disabled={prove.isPending}
                   onClick={() => prove.mutate({ roundStart: entry.roundStart, points: entry.points })}
                 >
@@ -463,38 +463,38 @@ function Play() {
                 </Button>
               )}
             </div>
-            <p className=" text-2xl font-bold text-primary figure">
-              <span className="text-sm font-bold text-muted-foreground">Locks in</span> {show(untilLock)}
+            <p className=" text-2xl font-medium text-primary figure">
+              <span className="text-sm font-medium text-muted-foreground">Locks in</span> {show(untilLock)}
             </p>
           </>
         )}
         {phase === "locked" && (
-          <p className="flex items-center gap-2 font-bold">
+          <p className="flex items-center gap-2 font-medium">
             <Lock className="size-4 text-primary" aria-hidden="true" />
             Locked — round starts in{" "}
-            <span className=" text-2xl font-bold text-primary figure">
+            <span className=" text-2xl font-medium text-primary figure">
               {show(untilStart)}
             </span>
           </p>
         )}
         {phase === "live" && (
           <>
-            <p className="flex items-center gap-2 font-bold">
+            <p className="flex items-center gap-2 font-medium">
               <span className="size-2.5 rounded-full bg-real animate-live" aria-hidden="true" />
               Round is live
             </p>
-            <p className=" text-2xl font-bold text-real figure">
-              {show(untilEnd)} <span className="text-sm font-bold text-muted-foreground">left</span>
+            <p className=" text-2xl font-medium text-real figure">
+              {show(untilEnd)} <span className="text-sm font-medium text-muted-foreground">left</span>
             </p>
           </>
         )}
         {phase === "done" && (
           <>
-            <p className="font-bold">
+            <p className="font-medium">
               {isVoid ? "Round void — not enough price data" : "Round over"}
             </p>
             <Button
-              className="rounded-md font-bold"
+              className="rounded-md font-medium"
               onClick={() => queryClient.setQueryData(entryKey, null)}
             >
               Play next round
@@ -511,7 +511,7 @@ function Play() {
               {outcome.commit && <CommitProof commit={outcome.commit} />}
             </>
           ) : (
-            <p className="font-bold text-muted-foreground">Scoring your call…</p>
+            <p className="font-medium text-muted-foreground">Scoring your call…</p>
           )}
         </section>
       )}
@@ -571,7 +571,7 @@ function Play() {
           <Button
             variant="outline"
             size="lg"
-            className="h-14 rounded-md border px-4 text-base font-bold sm:px-6"
+            className="h-14 rounded-md border px-4 text-base font-medium sm:px-6"
             disabled={draft.past.length === 0 || lock.isPending}
             title="Undo (Ctrl/Cmd+Z)"
             onClick={undo}
@@ -581,7 +581,7 @@ function Play() {
           <Button
             variant="outline"
             size="lg"
-            className="h-14 rounded-md border px-4 text-base font-bold sm:px-6"
+            className="h-14 rounded-md border px-4 text-base font-medium sm:px-6"
             disabled={!hasInk(stroke) || lock.isPending}
             onClick={() => {
               editStroke(emptyStroke());
