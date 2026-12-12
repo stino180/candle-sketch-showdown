@@ -10,7 +10,7 @@ export const SIGN_IN_TTL_MS = 5 * 60 * 1000;
  */
 export function signInMessage(address: string, session: string, issued: string): string {
   return [
-    "Call It: sign in with your wallet.",
+    "Chartist: sign in with your wallet.",
     "This saves your player name to your wallet. It is free and sends no transaction.",
     "",
     `Wallet: ${address}`,

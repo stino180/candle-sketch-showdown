@@ -439,8 +439,8 @@ export function DrawChart({
               d={historyPath}
               clipPath={`url(#${clipId})`}
               fill="none"
-              className="stroke-foreground"
-              strokeWidth={2}
+              className="stroke-muted-foreground"
+              strokeWidth={1.5}
               strokeLinejoin="round"
               strokeLinecap="round"
             />

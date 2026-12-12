@@ -13,8 +13,8 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/me")({
   head: () => ({
     meta: [
-      { title: "My rounds — Call It" },
-      { name: "description", content: "Your calls on Call It: upcoming, live and finished rounds with scores." },
+      { title: "My works — Chartist" },
+      { name: "description", content: "Your calls on Chartist: upcoming, live and finished rounds with scores." },
     ],
   }),
   component: MyRounds,
@@ -35,7 +35,7 @@ function MyRounds() {
 
   return (
     <main className="mx-auto max-w-4xl px-4 pb-20 pt-10">
-      <h1 className="text-4xl font-bold tracking-tight">My rounds</h1>
+      <h1 className="text-4xl">My works</h1>
       <p className="mt-2 text-muted-foreground">
         Every call you've made, newest first.
         {scored.length > 0 && (
@@ -75,7 +75,7 @@ function MyRounds() {
 function RoundList({ title, rounds }: { title: string; rounds: MyRound[] }) {
   return (
     <section className="mt-10">
-      <h2 className="text-xl font-semibold">{title}</h2>
+      <h2 className="text-xl">{title}</h2>
       <ul className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-pop">
         {rounds.map((r) => (
           <li key={`${r.symbol}-${r.roundStart}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-5 py-4 sm:grid-cols-[10rem_minmax(0,1fr)_8rem]">

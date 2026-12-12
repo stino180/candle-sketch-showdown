@@ -15,12 +15,12 @@ export const Route = createFileRoute("/leaderboard")({
     search["tab"] === "all" ? { tab: "all" } : {},
   head: () => ({
     meta: [
-      { title: "Leaderboard — Call It" },
-      { name: "description", content: "See who called the price best today and of all time on Call It." },
-      { property: "og:title", content: "Leaderboard — Call It" },
+      { title: "Leaderboard — Chartist" },
+      { name: "description", content: "See who called the price best today and of all time on Chartist." },
+      { property: "og:title", content: "Leaderboard — Chartist" },
       {
         property: "og:description",
-        content: "See who called the price best today and of all time on Call It.",
+        content: "See who called the price best today and of all time on Chartist.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -35,7 +35,7 @@ function Leaderboard() {
 
   return (
     <main className="mx-auto max-w-2xl px-4 pb-16 pt-8">
-      <h1 className="text-4xl font-bold sm:text-5xl">Leaderboard</h1>
+      <h1 className="text-4xl sm:text-5xl">Leaderboard</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         Ranked by total score. Rounds that were voided don't count.
       </p>

@@ -6,25 +6,25 @@ import { HeaderWallet } from "@/components/onchain";
 import { getMe } from "@/lib/players.functions";
 
 const linkClass =
-  "px-3 py-1.5 text-sm font-medium text-muted-foreground underline-offset-[0.45em] transition-colors hover:text-foreground data-[status=active]:text-foreground data-[status=active]:underline data-[status=active]:decoration-player data-[status=active]:decoration-2";
+  "px-3 py-1.5 text-sm text-muted-foreground underline-offset-[0.5em] transition-colors hover:text-foreground data-[status=active]:text-foreground data-[status=active]:underline data-[status=active]:decoration-1";
 
 export function SiteHeader() {
   // Runs in the browser on any page, so a first-time guest gets their name straight away.
   const fetchMe = useServerFn(getMe);
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => fetchMe(), staleTime: Infinity });
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background">
-      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4">
         <Link to="/" className="flex items-center gap-2">
           <img src="/favicon.svg" alt="" width={28} height={28} className="size-7" />
-          <span className="hidden text-lg font-semibold tracking-tight sm:inline">Call It</span>
+          <span className="hidden font-display text-2xl leading-none sm:inline">Chartist</span>
         </Link>
         <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1" aria-label="Main">
           <Link to="/" activeOptions={{ exact: true }} className={linkClass}>
             Rounds
           </Link>
           <Link to="/me" className={linkClass}>
-            My rounds
+            My works
           </Link>
           <Link to="/leaderboard" className={linkClass}>
             Leaderboard

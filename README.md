@@ -1,6 +1,8 @@
-# Call It
+# Chartist
 
-**Draw where a Solana token goes in the next 5 minutes. Then watch the real price race your line.**
+**Draw where a Solana token goes in the next 5 minutes. Then the market paints the real line over yours.**
+
+(Formerly Call It; the repo name stayed.)
 
 Live: https://stino180-candle-sketch-showdown.we93ff.workers.dev
 Track: Consumer · Long Tail hackathon (CoinGecko API × Superteam)
@@ -14,7 +16,7 @@ Track: Consumer · Long Tail hackathon (CoinGecko API × Superteam)
 3. Shape it: tap the line to add a point, drag a point to move it, double-tap or hold to remove it (2 to 12 points). Undo with Ctrl/Cmd+Z.
 4. Lock in before the round starts. Rounds start every 5 minutes, on the clock.
 5. The real price is drawn over your line as the round plays. You're scored when it ends.
-6. **My rounds** lists your upcoming, live and finished calls. **Leaderboard** ranks today and all time.
+6. **My works** lists your upcoming, live and finished calls. **Leaderboard** ranks today and all time.
 
 ### Scoring
 

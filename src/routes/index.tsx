@@ -18,13 +18,13 @@ export const Route = createFileRoute("/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(boardQuery),
   head: () => ({
     meta: [
-      { title: "Call It — draw where the price goes next" },
+      { title: "Chartist — draw where the price goes next" },
       {
         name: "description",
         content:
           "Pick a Solana token, draw its next 5 minutes, and watch the real price race your line. New rounds every 5 minutes.",
       },
-      { property: "og:title", content: "Call It — draw where the price goes next" },
+      { property: "og:title", content: "Chartist — draw where the price goes next" },
       {
         property: "og:description",
         content: "Pick a Solana token, draw its next 5 minutes, and watch the real price race your line.",
@@ -42,7 +42,7 @@ function BoardError({ reset }: ErrorComponentProps) {
   const router = useRouter();
   return (
     <div className="mx-auto max-w-md px-4 py-16 text-center">
-      <h1 className="text-2xl font-bold">The board didn't load</h1>
+      <h1 className="text-2xl">The board didn't load</h1>
       <Button
         className="mt-4 rounded-md bg-primary px-5 py-2 font-bold text-primary-foreground"
         onClick={() => {
@@ -66,88 +66,78 @@ function Index() {
       : formatCountdown(lockTime(openRoundStart(now, LOCK_MARGIN_MS.guest)) - LOCK_MARGIN_MS.guest - now);
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-20 pt-10 sm:pt-14">
-      <section className="mb-8 max-w-2xl">
-        <h1 className="text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">Draw the next five minutes.</h1>
-        <p className="mt-4 text-base text-muted-foreground sm:text-lg">
-          Pick a token, sketch where its price is heading, and lock it in. Then watch the real price chase your
-          line.
-        </p>
-        <p className="mt-4 text-sm text-muted-foreground">
-          Calls for the next round close in <span className="figure font-semibold text-foreground">{countdown}</span>.
-          A new round starts every 5 minutes.
-        </p>
+    <main className="mx-auto max-w-5xl px-4 pb-24 pt-12 sm:pt-20">
+      <section className="mb-14 grid gap-6 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] sm:items-end">
+        <h1 className="text-5xl leading-[0.95] sm:text-7xl">
+          Draw the next <em>five minutes.</em>
+        </h1>
+        <div className="text-sm leading-relaxed text-muted-foreground sm:pb-2">
+          <p>
+            Pick a token, draw where its price goes next, and lock it in. Then the market paints the real line over
+            yours.
+          </p>
+          <p className="mt-3">
+            Calls for the next round close in <span className="figure text-foreground">{countdown}</span>. A new round
+            opens every 5 minutes.
+          </p>
+        </div>
       </section>
 
       <DataNotice error={board.error} />
 
-      <div className="mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-pop">
-        <div
-          aria-hidden="true"
-          className="hidden grid-cols-[minmax(0,1fr)_9rem_6rem_7rem] gap-4 border-b border-border bg-surface px-5 py-2 text-xs font-medium text-muted-foreground sm:grid"
-        >
-          <span>Token</span>
-          <span className="text-right">Price</span>
-          <span className="text-right">1h</span>
-          <span />
-        </div>
-        <ul className="divide-y divide-border">
-          {board.tokens.map((token) => (
-            <li key={token.slug}>
-              <TokenRow token={token} />
-            </li>
-          ))}
-        </ul>
-      </div>
-      <CgAttribution className="mt-2" />
+      <h2 className="sr-only">Tokens on show</h2>
+      <ul className="grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+        {board.tokens.map((token) => (
+          <li key={token.slug}>
+            <TokenRow token={token} />
+          </li>
+        ))}
+      </ul>
+      <CgAttribution className="mt-10" />
     </main>
   );
 }
 
+/** A token shown like a work in a gallery: its wall label. */
 function TokenRow({ token }: { token: BoardToken }) {
   const up = (token.change1h ?? 0) >= 0;
   return (
-    <article
-      className={cn(
-        "group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-surface sm:grid-cols-[minmax(0,1fr)_9rem_6rem_7rem]",
-        token.tooCalm && "text-muted-foreground",
-      )}
-    >
-      <div className="flex min-w-0 items-center gap-3">
-        <TokenLogo logo={token.logo} symbol={token.symbol} {...(token.tooCalm ? { className: "grayscale" } : {})} />
+    <article className={cn("group wall-label relative", token.tooCalm && "text-muted-foreground")}>
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold leading-tight">
+          <h3 className="text-4xl leading-none">
             <Link
               to="/play/$token"
               params={{ token: token.slug }}
-              className="outline-hidden after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+              className="outline-hidden after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ring"
             >
               {token.symbol}
             </Link>
-            {token.longTail && <span className="text-xs font-semibold text-player">Long tail of the day</span>}
-          </h2>
-          <p className="truncate text-sm text-muted-foreground">{token.name}</p>
+          </h3>
+          <p className="mt-1 truncate text-sm italic text-muted-foreground">{token.name}</p>
         </div>
+        <TokenLogo logo={token.logo} symbol={token.symbol} className={cn("mt-1", token.tooCalm && "grayscale")} />
       </div>
-
-      <p className="figure text-right text-base font-medium sm:text-lg">{formatPrice(token.price)}</p>
-
-      <p
-        className={cn(
-          "figure col-start-2 text-right text-sm sm:col-start-auto",
-          token.change1h === null ? "text-muted-foreground" : up ? "text-up" : "text-down",
-        )}
-      >
-        {formatPct(token.change1h)}
-        <span className="sr-only"> in the last hour</span>
-      </p>
-
-      <p className="col-span-2 text-right text-sm sm:col-span-1">
+      <dl className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1 text-sm">
+        <dt className="text-muted-foreground">Price</dt>
+        <dd className="figure text-right">{formatPrice(token.price)}</dd>
+        <dt className="text-muted-foreground">Last hour</dt>
+        <dd
+          className={cn(
+            "figure text-right",
+            token.change1h === null ? "text-muted-foreground" : up ? "text-up" : "text-down",
+          )}
+        >
+          {formatPct(token.change1h)}
+        </dd>
+      </dl>
+      {token.longTail && <p className="mt-3 text-xs italic text-player">Long tail of the day</p>}
+      <p className="mt-5 text-sm">
         {token.tooCalm ? (
-          <span className="text-muted-foreground">Too calm to call</span>
+          <span className="text-muted-foreground">Too calm to call right now</span>
         ) : (
-          <span className="inline-flex items-center gap-1 font-semibold text-primary group-hover:underline">
-            Call it <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 underline decoration-1 underline-offset-4 group-hover:decoration-player group-hover:text-player">
+            Draw your call <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </span>
         )}
       </p>

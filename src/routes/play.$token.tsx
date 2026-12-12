@@ -54,7 +54,7 @@ export const Route = createFileRoute("/play/$token")({
     return { symbol: token.symbol, name: token.name };
   },
   head: ({ loaderData }) => {
-    const title = loaderData ? `Call ${loaderData.symbol} — Call It` : "Play — Call It";
+    const title = loaderData ? `Draw ${loaderData.symbol} — Chartist` : "Play — Chartist";
     const description = loaderData
       ? `Draw where ${loaderData.name} (${loaderData.symbol}) goes in the next 5 minutes and watch the real price race your line.`
       : "Draw where the price goes in the next 5 minutes.";
@@ -79,7 +79,7 @@ function PlayNotFound() {
   const { token } = Route.useParams();
   return (
     <div className="mx-auto max-w-md px-4 py-16 text-center">
-      <h1 className="text-3xl font-bold">No rounds for “{token}”</h1>
+      <h1 className="text-3xl">No rounds for “{token}”</h1>
       <p className="mt-2 text-muted-foreground">That token isn't on today's board.</p>
       <Button asChild className="mt-6 rounded-md font-bold">
         <Link to="/">Back to the board</Link>
@@ -92,7 +92,7 @@ function PlayError({ reset }: ErrorComponentProps) {
   const router = useRouter();
   return (
     <div className="mx-auto max-w-md px-4 py-16 text-center">
-      <h1 className="text-3xl font-bold">This round didn't load</h1>
+      <h1 className="text-3xl">This round didn't load</h1>
       <Button
         className="mt-6 rounded-md font-bold"
         onClick={() => {
@@ -380,19 +380,19 @@ function Play() {
     <main className="mx-auto max-w-5xl px-4 pb-16 pt-5">
       <Link
         to="/"
-        className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" aria-hidden="true" /> All rounds
+        <ArrowLeft className="size-4" aria-hidden="true" /> All tokens
       </Link>
 
       <header className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 sm:flex sm:justify-between">
         <div className="col-span-2 flex min-w-0 items-center gap-3">
           <TokenLogo logo={token.logo} symbol={token.symbol} />
           <div className="min-w-0">
-            <h1 className="truncate text-3xl font-bold leading-none sm:text-4xl">
-              Call {token.symbol}
+            <h1 className="truncate text-4xl leading-none sm:text-5xl">
+              {token.symbol}
             </h1>
-            <p className="mt-1 truncate text-sm text-muted-foreground">
+            <p className="mt-1 truncate text-sm italic text-muted-foreground">
               {token.name}
               {token.longTail && " · Long tail of the day"}
             </p>
@@ -400,12 +400,12 @@ function Play() {
         </div>
         <div className="col-span-2 sm:text-right">
           <p className="flex items-baseline gap-2 sm:justify-end">
-            <span className=" text-3xl font-medium figure">
+            <span className="figure text-3xl">
               {formatPrice(latestPrice)}
             </span>
             <span
               className={cn(
-                "text-sm font-bold figure",
+                "figure text-sm",
                 token.change1h === null ? "text-muted-foreground" : up ? "text-up" : "text-down",
               )}
             >
@@ -422,7 +422,7 @@ function Play() {
 
       <section
         aria-live="polite"
-        className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-border bg-surface px-4 py-3"
+        className="wall-label mt-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-1"
       >
         {phase === "draw" && (
           <>
@@ -516,7 +516,7 @@ function Play() {
         </section>
       )}
 
-      <section className="mt-3 rounded-lg border border-border bg-card p-2 shadow-pop sm:p-4">
+      <section className="mt-6 border border-foreground bg-card p-3 shadow-pop sm:p-6">
         <DrawChart
           tokenSymbol={token.symbol}
           history={history}
@@ -532,7 +532,7 @@ function Play() {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 pb-1 pt-2">
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <li className="flex items-center gap-1.5">
-              <span className="h-0.5 w-4 rounded bg-foreground" /> Last 60 min
+              <span className="h-0.5 w-4 rounded bg-muted-foreground" /> Last 60 min
             </li>
             <li className="flex items-center gap-1.5">
               <span className="h-1 w-4 rounded bg-player" /> Your call
@@ -592,7 +592,7 @@ function Play() {
           </Button>
           <Button
             size="lg"
-            className="h-14 rounded-md text-lg font-bold shadow-pop"
+            className="h-14 text-base font-medium"
             disabled={!snapped || !latestPrice || now === null || tooCalm || lock.isPending}
             onClick={() => {
               if (!snapped) return;

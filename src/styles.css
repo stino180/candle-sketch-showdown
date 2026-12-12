@@ -75,56 +75,57 @@
   --color-up: var(--up);
   --color-down: var(--down);
   --color-surface: var(--surface);
-  --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 
 :root {
-  /* Call It is drawn on graph paper: warm paper, blue-black ink for prices, red pencil for your call. */
+  /* Chartist is a modern gallery: white walls, black type, one signature blue for your call. */
   color-scheme: light;
-  --radius: 0.375rem;
-  --background: oklch(0.973 0.012 85);
-  --foreground: oklch(0.24 0.03 262);
-  --surface: oklch(0.955 0.014 85);
-  --card: oklch(0.99 0.006 85);
-  --card-foreground: oklch(0.24 0.03 262);
-  --popover: oklch(0.99 0.006 85);
-  --popover-foreground: oklch(0.24 0.03 262);
-  --primary: oklch(0.32 0.075 262);
-  --primary-foreground: oklch(0.98 0.008 85);
-  --secondary: oklch(0.93 0.016 85);
-  --secondary-foreground: oklch(0.24 0.03 262);
-  --muted: oklch(0.93 0.016 85);
-  --muted-foreground: oklch(0.46 0.025 262);
-  --accent: oklch(0.92 0.02 85);
-  --accent-foreground: oklch(0.24 0.03 262);
-  --destructive: oklch(0.53 0.19 27);
-  --destructive-foreground: oklch(0.98 0.008 85);
-  --border: oklch(0.86 0.018 85);
-  --input: oklch(0.8 0.02 85);
-  --ring: oklch(0.5 0.14 255);
-  --grid: oklch(0.86 0.035 230 / 0.45);
-  --grid-major: oklch(0.8 0.05 230 / 0.45);
-  --player: oklch(0.56 0.2 27);
-  --real: oklch(0.47 0.15 255);
-  --up: oklch(0.48 0.12 152);
-  --down: oklch(0.53 0.19 27);
-  --chart-1: oklch(0.32 0.075 262);
-  --chart-2: oklch(0.56 0.2 27);
-  --chart-3: oklch(0.47 0.15 255);
+  --radius: 0rem;
+  --background: oklch(0.985 0.002 95);
+  --foreground: oklch(0.17 0.005 270);
+  --surface: oklch(0.965 0.003 95);
+  --card: oklch(0.995 0.001 95);
+  --card-foreground: oklch(0.17 0.005 270);
+  --popover: oklch(0.995 0.001 95);
+  --popover-foreground: oklch(0.17 0.005 270);
+  --primary: oklch(0.17 0.005 270);
+  --primary-foreground: oklch(0.985 0.002 95);
+  --secondary: oklch(0.95 0.003 95);
+  --secondary-foreground: oklch(0.17 0.005 270);
+  --muted: oklch(0.95 0.003 95);
+  --muted-foreground: oklch(0.48 0.006 270);
+  --accent: oklch(0.95 0.003 95);
+  --accent-foreground: oklch(0.17 0.005 270);
+  --destructive: oklch(0.52 0.19 27);
+  --destructive-foreground: oklch(0.985 0.002 95);
+  --border: oklch(0.89 0.003 95);
+  --input: oklch(0.82 0.004 95);
+  --ring: oklch(0.42 0.24 266);
+  --grid: oklch(0.9 0.003 95);
+  --grid-major: oklch(0.86 0.003 95);
+  /* International Klein Blue: the player's line and the one splash of colour on the walls. */
+  --player: oklch(0.42 0.24 266);
+  --real: oklch(0.17 0.005 270);
+  --up: oklch(0.5 0.12 152);
+  --down: oklch(0.52 0.19 27);
+  --chart-1: oklch(0.17 0.005 270);
+  --chart-2: oklch(0.42 0.24 266);
+  --chart-3: oklch(0.55 0.006 270);
   --chart-4: oklch(0.62 0.13 75);
-  --chart-5: oklch(0.5 0.12 300);
-  --sidebar: oklch(0.955 0.014 85);
-  --sidebar-foreground: oklch(0.24 0.03 262);
-  --sidebar-primary: oklch(0.32 0.075 262);
-  --sidebar-primary-foreground: oklch(0.98 0.008 85);
-  --sidebar-accent: oklch(0.92 0.02 85);
-  --sidebar-accent-foreground: oklch(0.24 0.03 262);
-  --sidebar-border: oklch(0.86 0.018 85);
-  --sidebar-ring: oklch(0.5 0.14 255);
-  /* A sheet resting on a desk: small offset, soft blur. */
-  --shadow-pop: 0 1px 2px oklch(0.3 0.03 262 / 0.08), 0 6px 16px -6px oklch(0.3 0.03 262 / 0.14);
+  --chart-5: oklch(0.52 0.19 27);
+  --sidebar: oklch(0.965 0.003 95);
+  --sidebar-foreground: oklch(0.17 0.005 270);
+  --sidebar-primary: oklch(0.17 0.005 270);
+  --sidebar-primary-foreground: oklch(0.985 0.002 95);
+  --sidebar-accent: oklch(0.95 0.003 95);
+  --sidebar-accent-foreground: oklch(0.17 0.005 270);
+  --sidebar-border: oklch(0.89 0.003 95);
+  --sidebar-ring: oklch(0.42 0.24 266);
+  /* A work hung on the wall: a tight contact shadow and a long soft drop. */
+  --shadow-pop: 0 1px 1px oklch(0.2 0 0 / 0.05), 0 18px 40px -18px oklch(0.2 0 0 / 0.22);
 }
 
 @layer base {
@@ -136,21 +137,14 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
-    /* Graph paper: a fine 8px rule and a heavier one every 40px. */
-    background-image:
-      linear-gradient(var(--grid-major) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
-    background-attachment: fixed;
   }
 
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.015em;
+    font-weight: 400;
+    letter-spacing: -0.01em;
     text-wrap: balance;
   }
 
@@ -202,4 +196,10 @@
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
+}
+
+/* Museum wall label: small caps-free sans, generous leading, a hairline above. */
+@utility wall-label {
+  border-top: 1px solid var(--color-foreground);
+  padding-top: 0.75rem;
 }

@@ -1,4 +1,4 @@
-// Commit-reveal for Call It, shared by the browser and the server.
+// Commit-reveal for Chartist (memo prefix stays "callit:v1" so older commits still verify), shared by the browser and the server.
 //
 // Before a round locks, a wallet player sends one Solana devnet transaction whose Memo is
 // "callit:v1:<hash>", where hash = sha256(commitMessage(...)). The salt stays secret until the
