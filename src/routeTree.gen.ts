@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as PlayTokenRouteImport } from './routes/play.$token'
+import { Route as ApiPublicRpcHealthRouteImport } from './routes/api/public/rpc-health'
 import { Route as ApiPublicJobsTickRoundsRouteImport } from './routes/api/public/jobs/tick-rounds'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const PlayTokenRoute = PlayTokenRouteImport.update({
   path: '/play/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicRpcHealthRoute = ApiPublicRpcHealthRouteImport.update({
+  id: '/api/public/rpc-health',
+  path: '/api/public/rpc-health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsTickRoundsRoute = ApiPublicJobsTickRoundsRouteImport.update({
   id: '/api/public/jobs/tick-rounds',
   path: '/api/public/jobs/tick-rounds',
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/leaderboard': typeof LeaderboardRoute
   '/me': typeof MeRoute
   '/play/$token': typeof PlayTokenRoute
+  '/api/public/rpc-health': typeof ApiPublicRpcHealthRoute
   '/api/public/jobs/tick-rounds': typeof ApiPublicJobsTickRoundsRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/leaderboard': typeof LeaderboardRoute
   '/me': typeof MeRoute
   '/play/$token': typeof PlayTokenRoute
+  '/api/public/rpc-health': typeof ApiPublicRpcHealthRoute
   '/api/public/jobs/tick-rounds': typeof ApiPublicJobsTickRoundsRoute
 }
 export interface FileRoutesById {
@@ -61,6 +69,7 @@ export interface FileRoutesById {
   '/leaderboard': typeof LeaderboardRoute
   '/me': typeof MeRoute
   '/play/$token': typeof PlayTokenRoute
+  '/api/public/rpc-health': typeof ApiPublicRpcHealthRoute
   '/api/public/jobs/tick-rounds': typeof ApiPublicJobsTickRoundsRoute
 }
 export interface FileRouteTypes {
@@ -70,6 +79,7 @@ export interface FileRouteTypes {
     | '/leaderboard'
     | '/me'
     | '/play/$token'
+    | '/api/public/rpc-health'
     | '/api/public/jobs/tick-rounds'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -77,6 +87,7 @@ export interface FileRouteTypes {
     | '/leaderboard'
     | '/me'
     | '/play/$token'
+    | '/api/public/rpc-health'
     | '/api/public/jobs/tick-rounds'
   id:
     | '__root__'
@@ -84,6 +95,7 @@ export interface FileRouteTypes {
     | '/leaderboard'
     | '/me'
     | '/play/$token'
+    | '/api/public/rpc-health'
     | '/api/public/jobs/tick-rounds'
   fileRoutesById: FileRoutesById
 }
@@ -92,6 +104,7 @@ export interface RootRouteChildren {
   LeaderboardRoute: typeof LeaderboardRoute
   MeRoute: typeof MeRoute
   PlayTokenRoute: typeof PlayTokenRoute
+  ApiPublicRpcHealthRoute: typeof ApiPublicRpcHealthRoute
   ApiPublicJobsTickRoundsRoute: typeof ApiPublicJobsTickRoundsRoute
 }
 
@@ -125,6 +138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlayTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/rpc-health': {
+      id: '/api/public/rpc-health'
+      path: '/api/public/rpc-health'
+      fullPath: '/api/public/rpc-health'
+      preLoaderRoute: typeof ApiPublicRpcHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/tick-rounds': {
       id: '/api/public/jobs/tick-rounds'
       path: '/api/public/jobs/tick-rounds'
@@ -140,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaderboardRoute: LeaderboardRoute,
   MeRoute: MeRoute,
   PlayTokenRoute: PlayTokenRoute,
+  ApiPublicRpcHealthRoute: ApiPublicRpcHealthRoute,
   ApiPublicJobsTickRoundsRoute: ApiPublicJobsTickRoundsRoute,
 }
 export const routeTree = rootRouteImport

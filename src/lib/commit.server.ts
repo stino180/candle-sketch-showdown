@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { DEVNET_RPC, MEMO_PROGRAM_ID, checkCommitTx, memoText, stakeIn, type CommitCheck, type ParsedCommitTx } from "./commit";
+import { serverRpcUrl } from "./rpc.server";
+import { MEMO_PROGRAM_ID, checkCommitTx, memoText, stakeIn, type CommitCheck, type ParsedCommitTx } from "./commit";
 import { STAKE_LAMPORTS, TREASURY_ADDRESS } from "./stakes";
 
 type RpcInstruction = { programId?: string; program?: string; parsed?: unknown };
@@ -16,7 +17,7 @@ type RpcTx = {
 
 /** Reads a devnet transaction and keeps only what a commit check needs. Null while it isn't visible yet. */
 export async function loadCommitTx(signature: string): Promise<ParsedCommitTx | null> {
-  const res = await fetch(DEVNET_RPC, {
+  const res = await fetch(serverRpcUrl(), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

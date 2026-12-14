@@ -1,12 +1,12 @@
 // Pays each finished round's devnet pot out of the treasury, once. Run by the every-minute job.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { DEVNET_RPC } from "./commit";
+import { serverRpcUrl } from "./rpc.server";
 import { ed25519Signer, parseSecretKey } from "./solana-sign.server";
 import { signedTransaction, transferMessage } from "./solana-tx";
 import { splitPot, TREASURY_ADDRESS, type Payout } from "./stakes";
 
 async function rpc<T>(method: string, params: unknown[]): Promise<T> {
-  const res = await fetch(DEVNET_RPC, {
+  const res = await fetch(serverRpcUrl(), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
