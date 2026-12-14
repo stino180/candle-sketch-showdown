@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
 import { getRoundState } from "@/lib/round-state.functions";
 import { canonicalPoints, commitHash, memoText, newSalt } from "@/lib/commit";
+import { serverNow } from "@/lib/clock";
 import { formatSol, STAKE_LAMPORTS, TREASURY_ADDRESS } from "@/lib/stakes";
 import { getActiveEntry, getEntryResult, lockIn, proveEntry } from "@/lib/entries.functions";
 import type { ActiveEntry } from "@/lib/entries.server";
@@ -596,7 +597,7 @@ function Play() {
             disabled={!snapped || !latestPrice || now === null || tooCalm || lock.isPending}
             onClick={() => {
               if (!snapped) return;
-              lock.mutate({ roundStart: openRoundStart(Date.now(), margin), points: snapped });
+              lock.mutate({ roundStart: openRoundStart(serverNow(), margin), points: snapped });
             }}
           >
             <Lock aria-hidden="true" /> {lock.isPending ? "Locking…" : wallet ? (stake ? "Stake & lock in" : "Lock in onchain") : "Lock in"}

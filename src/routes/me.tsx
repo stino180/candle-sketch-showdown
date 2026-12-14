@@ -5,6 +5,7 @@ import { ExternalLink, ShieldCheck } from "lucide-react";
 
 import { NameCard } from "@/components/name-card";
 import { explorerTxUrl } from "@/lib/commit";
+import { serverNow } from "@/lib/clock";
 import { formatSol } from "@/lib/stakes";
 import { getMyRounds } from "@/lib/entries.functions";
 import type { MyRound } from "@/lib/entries.server";
@@ -134,7 +135,7 @@ function Outcome({ round }: { round: MyRound }) {
         <span className="ml-1 font-sans text-xs text-muted-foreground">pts</span>
       </span>
     );
-  if (round.roundStart > Date.now()) return <span className="text-sm text-muted-foreground">Starts soon</span>;
+  if (round.roundStart > serverNow()) return <span className="text-sm text-muted-foreground">Starts soon</span>;
   return <span className="text-sm font-semibold text-real">Live now</span>;
 }
 
