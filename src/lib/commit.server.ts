@@ -92,7 +92,12 @@ export async function settlePendingCommits(roundId: string, deadline: number): P
         { wallet: e.wallet, memo: memoText(e.commit_hash), deadline },
         { attempts: 2, delayMs: 1000 },
       );
-      if (check !== "verified") return;
+      if (check === "pending") return;
+      if (check !== "verified") {
+        // The commit is definitely bad (wrong memo, signer, too late): its stake can't count.
+        if (e.stake_lamports) await supabaseAdmin.from("entries").update({ stake_ok: false }).eq("id", e.id);
+        return;
+      }
       const staked = e.stake_lamports ? await stakePaid(e.commit_sig, e.wallet) : false;
       await supabaseAdmin.from("entries").update({ verified: true, ...(e.stake_lamports ? { stake_ok: staked } : {}) }).eq("id", e.id);
     }),

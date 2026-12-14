@@ -7,7 +7,12 @@ export const LOCK_LEAD_MS = 60 * 1000;
 export const SAMPLE_MS = 10 * 1000;
 export const SAMPLE_COUNT = 30;
 /** A round with fewer real samples than this (of 30) is void. */
-export const MIN_REAL_SAMPLES = 20;
+/**
+ * A round needs this many real samples (of 31) to be scored. The every-minute job samples three
+ * times per run (about 15 per round); viewers on the page add the rest. Gaps are filled from
+ * candles and smoothed (smoothStale).
+ */
+export const MIN_REAL_SAMPLES = 12;
 /** A token whose expected 5-minute move is below this many % is too calm to call. */
 export const CALM_SIGMA5 = 0.2;
 

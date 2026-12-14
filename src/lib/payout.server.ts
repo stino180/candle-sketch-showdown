@@ -41,6 +41,21 @@ async function sendPayouts(payouts: Payout[]): Promise<string> {
  * transaction the claim is released for a later retry; if the outcome is unknown it stays put.
  */
 export async function settlePayouts(limit = 5): Promise<number> {
+  // Stakes whose commit was still unconfirmed when their round closed: check once more.
+  const { data: unsettled } = await supabaseAdmin
+    .from("entries")
+    .select("round_id, rounds!inner(status, starts_at)")
+    .not("stake_lamports", "is", null)
+    .is("stake_ok", null)
+    .in("rounds.status", ["done", "void"])
+    .limit(5);
+  const { settlePendingCommits } = await import("./commit.server");
+  const { lockTime } = await import("./rounds");
+  for (const e of unsettled ?? []) {
+    const round = e.rounds as unknown as { starts_at: string };
+    await settlePendingCommits(e.round_id, lockTime(Date.parse(round.starts_at))).catch((error) => console.error(error));
+  }
+
   const { data: staked } = await supabaseAdmin
     .from("entries")
     .select("round_id, rounds!inner(status)")

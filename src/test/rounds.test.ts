@@ -127,11 +127,11 @@ describe("sampling", () => {
     expect(fillSamples([], [])).toBeNull();
   });
 
-  it("voids a round with fewer than 20 real samples of its 30 points", () => {
+  it("voids a round with fewer than 12 real samples of its 30 points", () => {
     // Index 0 is the baseline, not one of the 30 points.
     expect(countRealPoints([0, 1, 2, 2, 30])).toBe(3);
-    expect(roundOutcome(19)).toBe("void");
-    expect(roundOutcome(20)).toBe("done");
+    expect(roundOutcome(11)).toBe("void");
+    expect(roundOutcome(12)).toBe("done");
   });
 });
 

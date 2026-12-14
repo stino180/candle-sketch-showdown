@@ -187,11 +187,12 @@ export async function finalizeRound(round: OpenRound, slug: string, roundStart: 
   }
   const realPoints = countRealPoints(real.map((r) => r.index));
   const status = roundOutcome(realPoints);
+  // Settle commits (and with them stakes) even for a void round, so its stakes get refunded.
+  await settlePendingCommits(round.id, lockTime(roundStart));
   // Scores are saved before the round closes, so a failure here is retried by the next caller.
   if (status === "done" && filled) {
     const priceAt = new Map(filled.map((p) => [p.index, p.price]));
     for (const r of rows ?? []) priceAt.set(r.t_index, Number(r.price));
-    await settlePendingCommits(round.id, lockTime(roundStart));
     const series = [...priceAt.entries()].sort((a, b) => a[0] - b[0]).map(([, price]) => price);
     await scoreRound(round.id, slug, roundStart, smoothStale(series));
   }
@@ -206,13 +207,22 @@ export async function finalizeRound(round: OpenRound, slug: string, roundStart: 
 }
 
 /** The every-minute job: keeps rounds, volatility and price samples going without viewers. */
-export async function tickRounds(now: number): Promise<{ sampled: number; finalized: number; voided: number }> {
-  await currentVolatility(now);
+/**
+ * `light` skips the volatility refresh and the stale-round sweep: the job calls this three times
+ * per run and only the first needs them (Workers allow 50 outgoing requests per run).
+ */
+export async function tickRounds(
+  now: number,
+  { light = false }: { light?: boolean } = {},
+): Promise<{ sampled: number; finalized: number; voided: number }> {
+  if (!light) {
+    await currentVolatility(now);
+    // Rounds too old to recover (their candles are gone) are closed without scores.
+    await supabaseAdmin
+      .from("rounds").update({ status: "void", real_samples: 0 })
+      .in("status", OPEN_STATUSES).lt("ends_at", new Date(now - 30 * 60_000).toISOString());
+  }
   const nowIso = new Date(now).toISOString();
-  // Rounds too old to recover (their candles are gone) are closed without scores.
-  await supabaseAdmin
-    .from("rounds").update({ status: "void", real_samples: 0 })
-    .in("status", OPEN_STATUSES).lt("ends_at", new Date(now - 30 * 60_000).toISOString());
 
   const { data: rounds } = await supabaseAdmin
     .from("rounds").select("id, token_address, starts_at, p0, status")
