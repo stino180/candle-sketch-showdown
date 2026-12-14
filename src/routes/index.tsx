@@ -155,7 +155,7 @@ function TokenRow({ token }: { token: BoardToken }) {
   return (
     <article className={cn("group relative", token.tooCalm && "text-muted-foreground")}>
       <Artwork slug={token.slug} symbol={token.symbol} dim={token.tooCalm} />
-      <div className="wall-label mt-6">
+      <div className="wall-label mt-6 max-w-[16rem]">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h3 className="text-3xl leading-none">
