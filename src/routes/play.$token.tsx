@@ -37,7 +37,7 @@ import {
   sigma5,
 } from "@/lib/rounds";
 import type { ScoreBreakdown } from "@/lib/score";
-import { drawRange, emptyStroke, hasInk, remember, snapStroke, type Stroke } from "@/lib/stroke";
+import { drawRange, emptyStroke, zoomRange, hasInk, remember, snapStroke, type Stroke } from "@/lib/stroke";
 import { formatPct, formatPrice } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 
@@ -201,6 +201,8 @@ function Play() {
   const [lockError, setLockError] = useState<string | null>(null);
   // Wallet players can put 0.05 devnet SOL on their call (src/lib/stakes.ts).
   const [stake, setStake] = useState(false);
+  // After a round, zoom in on the real line by default so a quiet market still shows its shape.
+  const [zoomed, setZoomed] = useState(true);
   const wallet = useWallet();
   const [commitStep, setCommitStep] = useState<string | null>(null);
   const observe = useServerFn(getRoundState);
@@ -364,6 +366,12 @@ function Play() {
     peak(real.map((p) => p.pct)) * 1.2,
     entry ? peak(drawn) : 0,
   );
+  // A finished round can zoom to fit just the real line (the call may run off the edge).
+  const realPeak = peak(real.map((p) => p.pct));
+  const zoomMax = phase === "done" && real.length > 1 ? zoomRange(realPeak) : null;
+  const canZoom = zoomMax !== null && zoomMax < yMax * 0.75;
+  const shownMax = canZoom && zoomed ? zoomMax : yMax;
+  const callOffScreen = canZoom && zoomed && peak(drawn) > zoomMax;
 
   const margin = wallet ? LOCK_MARGIN_MS.wallet : LOCK_MARGIN_MS.guest;
   const target = entry?.roundStart ?? (now === null ? null : openRoundStart(now, margin));
@@ -522,7 +530,7 @@ function Play() {
           tokenSymbol={token.symbol}
           history={history}
           anchor={anchor}
-          yMax={yMax}
+          yMax={shownMax}
           stroke={stroke}
           {...(entry || tooCalm || lock.isPending ? {} : { onStroke: editStroke })}
           locked={entry?.points ?? null}
@@ -544,6 +552,22 @@ function Play() {
           </ul>
           <CgAttribution />
         </div>
+        {canZoom && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-2 pt-2 text-xs text-muted-foreground">
+            <p>
+              {zoomed
+                ? `Zoomed in: the real price moved at most ${realPeak.toFixed(3)}% this round.${callOffScreen ? " Your call runs past the edge." : ""}`
+                : "A quiet round: the real line barely moved at this scale."}
+            </p>
+            <button
+              type="button"
+              onClick={() => setZoomed((z) => !z)}
+              className="font-medium text-foreground underline underline-offset-4 hover:text-player"
+            >
+              {zoomed ? "Show full scale" : "Zoom to the real line"}
+            </button>
+          </div>
+        )}
       </section>
 
       {!entry && !tooCalm && (

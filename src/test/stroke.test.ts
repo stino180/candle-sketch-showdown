@@ -7,6 +7,8 @@ import {
   UNDO_LIMIT,
   dragHandle,
   drawRange,
+  niceStep,
+  zoomRange,
   drawSegment,
   emptyStroke,
   gridLines,
@@ -164,6 +166,21 @@ describe("undo history", () => {
     expect(past).toHaveLength(UNDO_LIMIT);
     expect(past[0]).toEqual([5]);
     expect(past.at(-1)).toEqual([UNDO_LIMIT + 4]);
+  });
+});
+
+describe("zoom to the real line", () => {
+  it("fits the move with headroom on round gridlines", () => {
+    for (const peak of [0.004, 0.02, 0.041, 0.13, 0.6, -0.27]) {
+      const range = zoomRange(peak);
+      expect(range).toBeGreaterThanOrEqual(Math.abs(peak) * 1.2 - 1e-9);
+      expect(range).toBeLessThan(Math.max(Math.abs(peak) * 1.2, 0.03) * 2);
+      expect(niceStep(range / 3)).toBeCloseTo(range / 3);
+    }
+  });
+
+  it("never zooms into pure noise", () => {
+    expect(zoomRange(0)).toBeGreaterThanOrEqual(0.03);
   });
 });
 

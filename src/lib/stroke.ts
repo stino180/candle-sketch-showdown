@@ -254,6 +254,18 @@ export function drawRange(sigma: number | null): number {
   return 3 * niceStep(sigma ?? 0.5);
 }
 
+/**
+ * A tighter range that fits a finished round's real line (its largest move is `peak` %),
+ * so a quiet 5 minutes still shows a shape instead of a flat line. Three round gridlines
+ * a side, with at least 20% headroom; never under 0.03% so noise isn't blown up.
+ */
+export function zoomRange(peak: number): number {
+  const need = Math.max(Math.abs(peak) * 1.2, 0.03);
+  let step = niceStep(need / 3);
+  while (3 * step < need) step = niceStep(step * 1.3);
+  return Number((3 * step).toPrecision(6));
+}
+
 /** Gridline values for a chart showing -yMax% to +yMax%: three on each side of 0%. */
 /** Decimals that show a step exactly: 0.25 -> 2, 0.5 -> 1, 2 -> 0. */
 export function stepDecimals(step: number): number {
