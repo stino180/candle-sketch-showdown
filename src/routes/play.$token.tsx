@@ -133,7 +133,11 @@ const off = (value: number) => `${value.toFixed(2)}%`;
 /** How the call did against drawing nothing at all, in plain words. */
 function vsFlat(result: ScoreBreakdown): string {
   const gap = `On average your line was ${off(result.playerError)} away from the real price; a flat line would have been ${off(result.flatError)} away.`;
-  if (result.playerError < result.flatError) return `You beat a flat line. ${gap}`;
+  // Compare as shown (2 decimals), so "beat" never sits next to two equal numbers.
+  if (off(result.playerError) !== off(result.flatError) && result.playerError < result.flatError) {
+    return `You beat a flat line. ${gap}`;
+  }
+  if (result.playerError < result.flatError) return `About as good as a flat line, so this call scores next to nothing. ${gap}`;
   return `A flat line would have done at least as well, so this call scores 0. ${gap}`;
 }
 
