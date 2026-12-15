@@ -4,8 +4,18 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/rpc-health")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
         const { serverRpcUrl } = await import("@/lib/rpc.server");
+        // ?sig=<transaction> also shows what the server reads for that (public) devnet transaction.
+        const sig = new URL(request.url).searchParams.get("sig");
+        if (sig && /^[1-9A-HJ-NP-Za-km-z]{60,100}$/.test(sig)) {
+          const { loadCommitTx } = await import("@/lib/commit.server");
+          try {
+            return Response.json({ tx: await loadCommitTx(sig) });
+          } catch (error) {
+            return Response.json({ error: String(error).slice(0, 200) });
+          }
+        }
         const custom = Boolean(process.env["SOLANA_RPC_URL"]?.trim());
         try {
           const res = await fetch(serverRpcUrl(), {
