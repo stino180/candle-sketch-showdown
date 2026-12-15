@@ -39,6 +39,7 @@ A scheduled job (`/api/public/jobs/tick-rounds`, every minute) keeps sampling an
 
 - Every token on the board is a Solana token, priced from its Solana DEX pool.
 - **Onchain commit-reveal (devnet).** With Phantom or Solflare connected, "Lock in onchain" writes a Memo transaction on Solana devnet before the round starts: `callit:v1:<sha256 of your call + a secret salt>`. Nobody can read your line from the chain, but it's provably made before the round. When the round ends, the server reveals the salt and checks the hash, the signer and the block time (`src/lib/commit.ts`, `src/lib/commit.server.ts`). Each verified call links to Solana Explorer.
+- **Devnet SOL stakes.** A connected player can stake 0.05 devnet SOL in the same transaction as the commit, paid to the game's treasury. When the round ends, the server checks each stake onchain and splits the pot by score, sending SOL back from the treasury (`src/lib/payout.server.ts`). A void round, a round no one won, or a lone staker gets a full refund. Payouts refuse to run unless the server's RPC is devnet (genesis hash check).
 - Guests can play without a wallet; their calls are stored server-side only.
 
 ## Run it locally
