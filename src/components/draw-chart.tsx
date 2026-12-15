@@ -149,7 +149,13 @@ export function DrawChart({
 
   const narrow = width < 640;
   const height = narrow ? 340 : 420;
-  const padRight = basePrice ? PRICE_GUTTER : PAD.right;
+  // The price gutter widens for long labels (BONK's $0.000001793) so they aren't cut off.
+  const { step: gridStep, values: gridValues } = gridLines(yMax);
+  const priceStep = basePrice ? (basePrice * gridStep) / 100 : 0;
+  const longestPrice = basePrice
+    ? Math.max(...gridValues.map((v) => formatAxisPrice(basePrice * (1 + v / 100), priceStep).length))
+    : 0;
+  const padRight = basePrice ? Math.max(PRICE_GUTTER, Math.ceil(10 + longestPrice * 6.2)) : PAD.right;
   const plotW = Math.max(0, width - PAD.left - padRight);
   const plotH = height - PAD.top - PAD.bottom;
   const plotRight = PAD.left + plotW;
@@ -330,8 +336,6 @@ export function DrawChart({
     if (done) onStroke(done);
   };
 
-  const { step: gridStep, values: gridValues } = gridLines(yMax);
-  const priceStep = basePrice ? (basePrice * gridStep) / 100 : 0;
   const onHandleKey = (event: ReactKeyboardEvent<SVGCircleElement>, k: number, index: number, value: number) => {
     if (!line || !onStroke) return;
     if (event.key === "Delete" || event.key === "Backspace") {
