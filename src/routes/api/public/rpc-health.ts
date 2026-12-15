@@ -25,7 +25,16 @@ export const Route = createFileRoute("/api/public/rpc-health")({
             signal: AbortSignal.timeout(8000),
           });
           const text = await res.text();
-          return Response.json({ customRpc: custom, status: res.status, ok: res.ok && text.includes('"result"'), body: text.slice(0, 160) });
+          const { rpcIsDevnet } = await import("@/lib/rpc.server");
+          const devnet = await rpcIsDevnet();
+          return Response.json({
+            customRpc: custom,
+            devnet,
+            status: res.status,
+            ok: res.ok && text.includes('"result"') && devnet,
+            ...(devnet ? {} : { problem: "The RPC answers, but it is not Solana devnet. Use a devnet URL." }),
+            body: text.slice(0, 160),
+          });
         } catch (error) {
           return Response.json({ customRpc: custom, ok: false, error: String(error).slice(0, 160) });
         }

@@ -1,6 +1,6 @@
 // Pays each finished round's devnet pot out of the treasury, once. Run by the every-minute job.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { serverRpcUrl } from "./rpc.server";
+import { rpcIsDevnet, serverRpcUrl } from "./rpc.server";
 import { ed25519Signer, parseSecretKey } from "./solana-sign.server";
 import { signedTransaction, transferMessage } from "./solana-tx";
 import { splitPot, TREASURY_ADDRESS, type Payout } from "./stakes";
@@ -22,6 +22,8 @@ class RpcRejected extends Error {}
 
 /** Sends one transaction paying every wallet its total. Returns the signature. */
 async function sendPayouts(payouts: Payout[]): Promise<string> {
+  // Never send from the treasury anywhere but devnet.
+  if (!(await rpcIsDevnet())) throw new RpcRejected("SOLANA_RPC_URL is not a devnet RPC");
   const secret = parseSecretKey(process.env["TREASURY_SECRET_KEY"] ?? "");
   if (!secret) throw new RpcRejected("TREASURY_SECRET_KEY is not set");
   const byWallet = new Map<string, number>();
